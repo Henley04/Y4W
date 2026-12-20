@@ -1,0 +1,2975 @@
+diff --git a/README.md b/README.md
+index 98d623c..b0659ea 100644
+--- a/README.md
++++ b/README.md
+@@ -97,10 +97,52 @@ python3 scripts/08_infer.py --config smoke --synthetic --strict-pitch \
+ 
+ ## 验证与诚实边界
+ 
+-- 已通过：主 smoke **127/127**（新增局部注意力/延迟注入/乐句渲染门）、控制门 **15/15**、`12_control_benchmark.py` 硬约束、`bench_runtime.py` 可运行；2026-12-16 验证门（CPU，基线 adb69a5d）：数据契约门（32 条 0 FAIL + 5 类违规注入反向检出）、VAE-SiFiGAN 压力测试（真实权重 + 干净合成输入，严格目标全过；±24 半音失败样本已记录）、损失数值探针（E1-07）与 RenderPlan 契约门（E1-01）全 PASS、15h 无 SSL 路线硬性证明（E1-14 方案 A）、E2-01 参数量实测（声学侧 3,307,548 在 2–6M 预算内）、E3-01 CPU 基准（RTF P50=0.102）、合成数据收敛冒烟（G-OVERFIT/G-SHORT PASS）、音频接线级抽检（strict 接线 0 cents）、最终全量回归 **13/13 PASS**——执行记录见 `TRAINING_PRE_TODO.md` §7。
++- 已通过：主 smoke **135/135**（新增 2026-12-19 实验 0 课程/拆分日志/四条件验证/审计门）、控制门 **15/15**、`12_control_benchmark.py` 硬约束、`bench_runtime.py` 可运行；2026-12-16 验证门（CPU，基线 adb69a5d）：数据契约门（32 条 0 FAIL + 5 类违规注入反向检出）、VAE-SiFiGAN 压力测试（真实权重 + 干净合成输入，严格目标全过；±24 半音失败样本已记录）、损失数值探针（E1-07）与 RenderPlan 契约门（E1-01）全 PASS、15h 无 SSL 路线硬性证明（E1-14 方案 A）、E2-01 参数量实测（声学侧 3,307,548 在 2–6M 预算内）、E3-01 CPU 基准（RTF P50=0.102）、合成数据收敛冒烟（G-OVERFIT/G-SHORT PASS）、音频接线级抽检（strict 接线 0 cents）、最终全量回归 **13/13 PASS**——执行记录见 `TRAINING_PRE_TODO.md` §7。
+ - 未验证/留白：**真实数据波形级/听感验收**（合成 acoustic 目标为随机噪声→VAE/F0 波形级验收须在真实数据上复测；听感 ABX/G6-listen 为人工项）；真实 800 h/15 h 训练；**GPU 专属项**（AMP 训练动态/GPU bench 复测/CUDA Graph）；ROSVOT 日语验证与母语者抽听（外部门禁）；zero-shot ABX 与目标 COS；外部音色编码器来源（E2-02）；tension 输出侧扫描；48 kHz 实时性；专家第三轮中的多尺度主干/直接 latent 预测/事件稀疏/compile 等需训练与 GPU 实测。
+ - 许可证：仓库根 `LICENSE`（MIT）；`third_party/vaesifigan/` 保留上游 MIT 许可。
+ 
++## HPC（BW-1 异构加速卡）部署
++
++SCNet 华中一区 BW-1 单卡部署与首次真实训练的完整记录（环境配方、复现步骤、结果、续训、已知问题）：
++
++- [`docs/HPC_BW_20261219.md`](docs/HPC_BW_20261219.md) — 部署/环境/复现/续训/问题
++- [`docs/TRAINING_DETAILS_20261219.md`](docs/TRAINING_DETAILS_20261219.md) — **数据、处理、损失函数、LR、结果与待改进点（供评审）**
++- HPC 运维脚本：[`scripts/hpc_bw/`](scripts/hpc_bw/README.md)
++
++要点：节点自带 DTK 25.04.4 无法枚举 BW 卡，必须用「镜像内 DTK 26.04 用户态 + 宿主机 `/opt/hyhal` 运行时」；
++特征提取需按曲目分片并行（01 本身单线程）；无 torchaudio 时 mel 走纯 torch 兜底。
++
++## 2026-12-19 评审整改（实验 0/1：实现与日志审计）
++
++依据 [`docs/answer-20261219.md`](docs/answer-20261219.md)，首轮 6000 步早停时课程从未启动
++（`total//4=7500`），训练主用 GT F0/时长而验证强制 pred F0/score-only，故原曲线不能判定过拟合。
++已改动：
++
++- **条件课程**：`svs/train/curriculum.py` 按绝对步数连续概率抽样（pred F0 500→2000、
++  pred dur 1000→3000、score-only 1500→4500 至 0.33），不再有硬阈值跳变；验证四条件
++  （GT/pred dur × GT/pred F0）单独报告，主条件默认 `gt_dur_pred_f0`（`eval_primary_condition` 可配）。
++- **早停**：`config/15h.yaml` 改为 `early_stop_patience: 0`（预算仍 30000 步；实验 0 至少 12000）。
++- **日志**：04 每步记录 `mel_l1/delta1/delta2/short/boundary/f0/voicing/duration/total`
++  及 `*_raw/*_weighted`、`p_gt_dur/p_pred_dur/p_score_only/p_pred_f0`、有效/有声帧数、
++  `grad_norm/learning_rate`；train/val 同口径。`λ_f0` 拆为 `λ_pitch/λ_voicing/λ_duration`
++  （默认 0.5/0.5/0.05 等效），`loss_variant=a|b|c|d` 做 A–D 损失消融。
++- **验证指标**：新增 dB 域 mel MAE/高低频/LSD/Δmel/瞬态/静音、F0 RMSE(cents)/corr/
++  octave error、voicing P/R/F1、unvoiced FPR、duration MAE/MAPE、boundary F1/onset 位置误差，
++  并按 source/singer/ref 是否回退分组（`svs/train/metrics.py`）。
++- **审计**：启动时打印并落盘 `param_audit.json`（trainable/frozen/LoRA/reinit 清单；
++  VAE wrapper 不消费 LoRA、`first_layer_reinit` 在 04 为空操作）、`ref_fallback_audit.json`
++  （train/val × per singer/source 回退比例与分段长度；`data.forbid_ref_fallback=true` 硬失败）。
++  07 的 `--pretrained` 改为先加载再按配置重初始化 input_conv；LoRA 只冻结已加载的 base。
++- **命名/语义**：`mcep_l1` 改名 `mel_l1`（保留别名）；部署 `use_pred_dur=false` 表示使用
++  外部给定的准确时长（08 默认路径），`--use-pred-dur` 才用时长模型预测值，两种条件都在验证表内。
++- 空 `history` 不再打印 `0.0000`，改 `N/A` + 告警；checkpoint metadata 写入完整验证字典。
++  Windows 跑 smoke 需 `$env:PYTHONUTF8=1; $env:PYTHONIOENCODING='utf-8'`。
++
++复现：`python scripts/smoke_test.py`（135/135）、`python scripts/smoke_controls.py`（15/15）、
++`python scripts/04_joint_finetune.py --config smoke --synthetic --steps 2`。真实重训仍走
++`scripts/hpc_bw/run_train_bw.sh`（GPU/HPC）。实验 2 用 `--steps 8000|15000|30000` 固定步数关早停；
++实验 3 用 `--overrides train.loss_variant=a|b|c|d`；实验 5 用 `--overrides model.d_model=64|192`。
++
+ ## 目录
+ 
+ ```text
+@@ -109,7 +151,7 @@ svs/
+                 timbre, speaker_encoder, style_condition, highfreq, svs_system,
+                 render_plan（RenderPlan 冻结契约，E1-01）
+   data/         dataset, synthetic, augment, control_inversion, phone_vocab
+-  train/        losses, trainer, scheduler
++  train/        losses, trainer, scheduler, curriculum, metrics, audit
+   utils/        audio, duration, f0, vae_stats, cache, short_features
+ scripts/        00..12 训练/推理/验证脚本 + 12_control_benchmark.py + bench_runtime.py
+                 + 13_data_contract_check.py（数据契约门）+ 14_vocoder_stress.py（VAE 极限测试）
+diff --git a/TRAINING_PRE_TODO.md b/TRAINING_PRE_TODO.md
+index 5b09e09..d6a1b9f 100644
+--- a/TRAINING_PRE_TODO.md
++++ b/TRAINING_PRE_TODO.md
+@@ -2,7 +2,7 @@
+ 
+ > **用途**：在启动任何真实 15 h / 多歌手训练之前，逐条验证三份专家意见与本仓库所有训练脚本的实现正确性、数值稳定性与可收敛性。**所有项目必须有可复现命令/日志/指标作为证据**，勾选时在行末填 commit、日期、命令与结果摘要。
+ >
+-> **当前基线（2026-12-17）**：主 smoke `125/125`、控制门 `15/15`；`scripts/12_control_benchmark.py` 硬约束通过；`scripts/bench_runtime.py` 可运行。以上只是 CPU 软件回归，**不等于真实数据/真实权重验收**。
++> **当前基线（2026-12-19）**：主 smoke `135/135`、控制门 `15/15`；`scripts/12_control_benchmark.py` 硬约束通过；`scripts/bench_runtime.py` 可运行。以上只是 CPU 软件回归，**不等于真实数据/真实权重验收**。
+ >
+ > **2026-12-16 验证门执行**：smoke **124/124**（新增 breathiness 标量门）、控制门 15/15；软件/管线/契约层验证门全过（含新增门脚本 13–17 与 4 项修复），真实数据/GPU 专属/听感为剩余阻塞（均非软件缺陷）。详见 §7。
+ >
+@@ -364,7 +364,7 @@ config（含 overrides）：
+ - [x] 乐句级确定性渲染（Production）：`split_phrase_spans(..., user_breaks=...)` + `SVSSystem.infer_phrased` + `RenderCache` phrase 缓存 + 08 `--phrase-mode`；同短语契约下无缓存整曲重渲染 == 缓存增量渲染；编辑单句仅该句 miss，其他句波形逐位复用（含时长编辑/中性控制/纯 gain/缓存别名隔离/全零时长守卫）。
+ - [x] `ParameterSpec` 契约骨架（`svs/models/param_spec.py`）：Gain/Brightness/Formant/Vibrato/Breathiness 等标记可用；Effort/Tone Shift/Voicing/Mouth Opening/Tension 等标记未验收。
+ - [x] 15h 声学侧参数实测 **3,307,548**（局部 Attention + Adapter 后仍在 2–6M 预算内）。
+-- [x] 冒烟：**127/127**；控制门 **15/15**；转换器自检 ALL PASS；`bench_runtime.py` 可运行。
++- [x] 冒烟：**135/135**（含 2026-12-19 实验 0 新增 8 门）；控制门 **15/15**；转换器自检 ALL PASS；`bench_runtime.py` 可运行。
+ 
+ **明确延后（不得在训练前宣称可用）**：
+ 
+@@ -373,3 +373,25 @@ config（含 overrides）：
+ - [ ] VUV 与 Voicing/periodicity/aspiration 分离及冻结 VAE-SiFiGAN 源端响应验证。
+ - [ ] Vocal Modes / 参数编译器解锁组合 / AI Retake / 连续音色混合 / Few-shot Adapter。
+ - [ ] 50 Hz Context + 200 Hz Detail、直接 VAE latent、事件稀疏/局部帧 Attention、编译/CUDA Graph/INT8、声码器蒸馏。
++
++---
++
++## 10. 外部评审整改执行记录（2026-12-19，实验 0/1 基础设施）
++
++依据 `docs/answer-20261219.md`；全部为 CPU 可验证的代码/日志/审计改动，**不代表新的真实训练结论**。
++
++- [x] 连续条件课程（`svs/train/curriculum.py`）：pred F0 500→2000、pred dur 1000→3000、
++  score-only 1500→4500（0→0.33），绝对步数绑定；四条件验证 + 主条件 `gt_dur_pred_f0`；
++  15h `early_stop_patience=0`。命令：`python scripts/smoke_test.py`（课程/四条件门）。
++- [x] 损失拆分与消融：`mel_l1/delta1/delta2/short/boundary/f0/voicing/duration/total`
++  及 raw/weighted；`λ_pitch/λ_voicing/λ_duration` 默认等效 0.5/0.5/0.05；`loss_variant=a|b|c|d`。
++  命令：`python scripts/smoke_test.py`（04 拆分门）、`04 --config smoke --synthetic --steps 2`。
++- [x] 验证指标（`svs/train/metrics.py`）：dB mel MAE/高低频/LSD/Δmel/瞬态/静音/F0 cents RMSE/
++  corr/octave/F1/unvoiced FPR/duration MAE+MAPE/boundary F1/onset 误差 + source/singer/ref 分组。
++- [x] 参数与 ref 回退审计：落盘 `param_audit.json`、`ref_fallback_audit.json`；
++  VAE wrapper 不消费 LoRA、04 不调用 reinit；07 `--pretrained` 先加载再重初始化；
++  LoRA 只冻结已加载 base；`data.forbid_ref_fallback=true` 严格模式抛错。
++- [x] 日志一致性：空 history 打印 `N/A` + 告警；`best_val_metric` 与打印同源；
++  checkpoint metadata 写完整验证字典；stats 拆分 pure_train/eval/ckpt/total。
++- [ ] 真实重训（GPU/HPC）：实验 0 固定预算 ≥12000 步；实验 2/3/4/5 按实验矩阵逐项跑，
++  当前 CPU 门不能替代；结果回填本节后方可更新 §5 Go/No-Go。
+diff --git a/config/15h.yaml b/config/15h.yaml
+index 031f273..fd0aaee 100644
+--- a/config/15h.yaml
++++ b/config/15h.yaml
+@@ -153,8 +153,12 @@ train:
+   val_frac: 0.1
+   val_split_mode: track
+   eval_every: 500
+-  early_stop_patience: 8
+-  eval_use_pred_dur: false
++  # 2026-12-19 实验 0：关闭早停，至少跑完课程阶段（>=12000 步；本配置预算仍 30000）。
++  early_stop_patience: 0
++  eval_use_pred_dur: false   # 默认部署时长=外部准确时长（08 不传 --use-pred-dur）
++  eval_four_conditions: true
++  eval_primary_condition: gt_dur_pred_f0
++  audit_params: true
+   keep_last_k: 3
+   max_steps: 30000
+   log_every: 20
+@@ -173,10 +177,18 @@ train:
+   voc_lam_kl: 0.01
+   voc_rf_guard: 0
+   voc_pred_mel_mix: 0.0
+-  gt_f0_start: 1.0
++  gt_f0_start: 1.0           # 旧键保留兼容；课程优先读新键
+   gt_f0_end: 0.0
+   gt_phn_start: 1.0
+   gt_phn_end: 0.0
++  # 2026-12-19 实验 1：连续概率课程（绝对步数，早停/短跑也能按计划启动）
++  curriculum_pred_f0_start: 500
++  curriculum_pred_f0_ramp: 1500      # 500→2000: p_pred_f0 0→1
++  curriculum_pred_dur_start: 1000
++  curriculum_pred_dur_ramp: 2000     # 1000→3000: p_pred_dur 0→1
++  curriculum_score_only_start: 1500
++  curriculum_score_only_ramp: 3000   # 1500→4500: p_score_only 0→0.33
++  curriculum_score_only_max: 0.33
+   grl_alpha: 0.1
+   lam_adv: 0.3
+   # E1-14 方案 A（已拍板）：15h 精标路线为纯乐谱 lyric-only——04 联合训练即 Step1+3，
+@@ -184,7 +196,11 @@ train:
+   use_entry_adv: false
+   lam_bnd: 1.0
+   lam_ssl: 0.3
+-  lam_f0: 0.5
++  lam_f0: 0.5                # 旧兼容键；新代码优先用以下三项（默认等效 0.5/0.5/0.05）
++  lam_pitch: 0.5
++  lam_voicing: 0.5
++  lam_duration: 0.05
++  loss_variant: full         # 实验 3 用 --overrides train.loss_variant=a|b|c|d
+   lam_unc: 0.1
+   tension_margin: 0.01
+   lam_tension_contrast: 1.0
+@@ -228,6 +244,8 @@ data:
+   note_octave_max_semitones: 6.0
+   note_octave_max_bad_frac: 0.1
+   augment_enabled: false
++  audit_ref_fallback: true
++  forbid_ref_fallback: false  # 音色实验 A–D 可设 true 严格禁止目标自身参考
+   dur_jitter: 0.1
+   pitch_bend_semi: 0.5
+   segment_sec: 20.0          # 整曲按静音切乐句最大时长（s）；presegmented 整段不切；0 按 20s 处理
+diff --git a/config/base.yaml b/config/base.yaml
+index 1853bf0..e0a6b32 100644
+--- a/config/base.yaml
++++ b/config/base.yaml
+@@ -158,12 +158,28 @@ train:
+   gt_f0_end: 0.0             # 逐步过渡到预测 F0
+   gt_phn_start: 1.0
+   gt_phn_end: 0.0
++  # 2026-12-19 实验 1：条件课程按绝对步数连续概率（不再用 total//4 硬阈值；
++  # 旧 gt_f0_start/gt_phn_start 仅在没有新键时作为回退兼容）。
++  curriculum_pred_f0_start: 500
++  curriculum_pred_f0_ramp: 1500      # 500→2000: p_pred_f0 0→1
++  curriculum_pred_dur_start: 1000
++  curriculum_pred_dur_ramp: 2000     # 1000→3000: p_pred_dur 0→1
++  curriculum_score_only_start: 1500
++  curriculum_score_only_ramp: 3000   # 1500→4500: p_score_only 0→0.33
++  curriculum_score_only_max: 0.33
++  eval_four_conditions: true         # 验证 GT/pred dur × GT/pred F0 四组合
++  eval_primary_condition: gt_dur_pred_f0  # early-stop/best 绑定的主条件
++  audit_params: true                 # 启动时打印+保存 trainable/frozen/LoRA/reinit 审计
+   grl_alpha: 0.1             # 入口判别器梯度反转系数
+   lam_adv: 0.3               # 对抗损失权重
+   use_entry_adv: true        # 入口 GRL 教师分支开关（E1-14）：主路线 true；15h lyric-only 路线 false
+   lam_bnd: 1.0               # 边界分类头权重
+   lam_ssl: 0.3               # SSL 池化辅助损失权重
+-  lam_f0: 0.5
++  lam_f0: 0.5                # 旧兼容键：无新键时拆成 0.5/0.5/0.05
++  lam_pitch: 0.5
++  lam_voicing: 0.5
++  lam_duration: 0.05
++  loss_variant: full         # A/l1 | B/l1_delta | C/l1_short | D/full
+   lam_unc: 0.1
+   # Step6（06b_train_controls.py）tension FiLM 训练：对比项鼓励"用 tension 比不用更好"
+   tension_margin: 0.01
+@@ -226,6 +242,9 @@ data:
+   # 若确需开启：先收小幅度到不覆盖验收编辑量级，并在验收前重跑 G6/G7 客观门达标。
+   # 详见 svs/data/augment.py 顶部语义警告。
+   augment_enabled: false
++  # 2026-12-19 实验 0：ref_mel 回退（目标自身作参考）审计与严格模式。
++  audit_ref_fallback: true
++  forbid_ref_fallback: false  # true=train/val 任一回退即 RuntimeError（音色实验 A–D 用）
+   dur_jitter: 0.1             # 建议 ≤0.1（±10%×150ms=±15ms，低于 -30ms 门量级）；原 0.2
+   pitch_bend_semi: 0.5        # 建议 ≤0.5 半音（低于 +50 cents 门量级）；原 1.0；目标 mel 不搬移
+   # 审查 P1-1：长音频分段窗口（秒），0=旧行为（仅取前 max_frames 帧 ≈5.12s）。
+diff --git a/config/smoke.yaml b/config/smoke.yaml
+index 91cc0a8..e18dca9 100644
+--- a/config/smoke.yaml
++++ b/config/smoke.yaml
+@@ -98,6 +98,9 @@ train:
+   eval_every: 0
+   early_stop_patience: 0
+   eval_use_pred_dur: true
++  eval_four_conditions: true   # smoke 无验证集；04 CLI 走四条件分支也不触发验证
++  eval_primary_condition: gt_dur_pred_f0
++  audit_params: true
+   keep_last_k: 0
+   max_steps: 3
+   log_every: 1
+@@ -119,11 +122,25 @@ train:
+   gt_f0_end: 0.0
+   gt_phn_start: 1.0
+   gt_phn_end: 0.0
++  # 课程键在 smoke 也显式给出：max_steps=3 时全部概率为 0（保持旧短跑行为），
++  # 连续课程本身由独立回归测试在 12000 步尺度验证。
++  curriculum_pred_f0_start: 500
++  curriculum_pred_f0_ramp: 1500
++  curriculum_pred_dur_start: 1000
++  curriculum_pred_dur_ramp: 2000
++  curriculum_score_only_start: 1500
++  curriculum_score_only_ramp: 3000
++  curriculum_score_only_max: 0.33
+   grl_alpha: 0.1
+   lam_adv: 0.3
+   lam_bnd: 1.0
+   lam_ssl: 0.3
+   lam_f0: 0.5
++  lam_pitch: 0.5
++  lam_voicing: 0.5
++  lam_duration: 0.05
++  loss_variant: full
++  use_short_loss: false      # smoke 模型无 short_head；保持旧的 short=0 行为
+   lam_unc: 0.1
+   use_onset_loss: true
+   lam_delta: 0.1
+@@ -154,6 +171,8 @@ data:
+   frame_rate: 50
+   mel_frame_rate: 200
+   max_frames: 32
++  audit_ref_fallback: true
++  forbid_ref_fallback: false
+   n_phonemes: 16
+   ssl_vocab: 20
+   num_speakers: 4
+diff --git a/docs/TRAINING_DETAILS_20261219.md b/docs/TRAINING_DETAILS_20261219.md
+new file mode 100644
+index 0000000..744283e
+--- /dev/null
++++ b/docs/TRAINING_DETAILS_20261219.md
+@@ -0,0 +1,303 @@
++# 训练细节与结果（2026-12-19 BW-1 首轮）— 供外部评审
++
++本文把**数据、处理、模型、损失函数、优化与 LR、结果**逐项写清，便于请他人判断如何改进。
++所有数值来自两条路径：`config/15h.yaml` + `scripts/04_joint_finetune.py` 实际代码，以及
++SCNet BW-1 上的真实训练日志（6000 步早停）。部署环境见 `docs/HPC_BW_20261219.md`。
++
++---
++
++## 0. 任务定义
++
++**乐谱驱动（score-driven）非自回归歌声合成**。输入只有乐谱侧条件（音素序列 + 音素时长 + 音符音高），
++输出 80 维 log-mel(dB) 声学特征（24 kHz / 200 Hz 帧率），再由**冻结**的 VAE-SiFiGAN 声码器还原波形。
++
++- 训练脚本：`scripts/04_joint_finetune.py`（15h 路线下 Step1+Step3 合并，纯 lyric-only，不读 SSL 单元）
++- 配置：`config/15h.yaml`
++- 模型规模：**25.37 M 参数**（含冻结声码器 20.68 M）；**声学侧可训练 3.31 M**（在 2–6 M 预算内）
++
++## 1. 数据
++
++### 1.1 来源与规模
++
++| 源 | 曲目数 | 说明 |
++|---|---:|---|
++| GTSinger-Japanese | 2000 | 日语精标，48 kHz，有 phoneme 级对齐（`presegmented=1`，不再切分） |
++| Namine-ritsu-singing-db | 380 | 波音リツ，HTS label（100 ns 单位） |
++| jaCappella | 250 | 阿卡贝拉，需按主导音高拟合对齐偏移 |
++| PJS_corpus_ver1.1 | 100 | PJS 手工标注 |
++| ONIKU_KURUMI_UTAGOE_DB | 56 | |
++| Kiritan_singing | 50 | |
++| JSUT-song | 26 | |
++| **合计输入** | **2862 曲目** | |
++| **切分后训练段** | **9072 段 / 28.61 小时** | 20 s 乐句切分放大（见 §1.3） |
++
++预处理产物：`/work1/share/henley979/svs-data/feat15h/{npz,manifest.jsonl,stats.json}`（9072 个 npz，约 23 GB）
++数据契约门（`20_validate_unified.py --check-ja-parts-f0`）：**0 FAIL**。
++空标签段跳过：**0**。
++
++### 1.2 音频与特征
++
++| 项 | 值 |
++|---|---|
++| 采样率 | 24 000 Hz（原始 48 kHz 用 **scipy.signal.resample_poly 多相滤波**抗混叠降采样） |
++| 帧移 / 窗长 / FFT | hop 120（5 ms）/ win 1024 / n_fft 1024 |
++| Mel | 80 维，`f_min=0`，`f_max=12000`，**功率谱 L1 幅度（power=1.0）**，`normalized=True`，HTK mel scale，`norm=None` |
++| 声学目标 | **80 维 log-mel(dB)**，200 Hz（`mel_frame_rate`） |
++| 审计标签（不进重建损失） | WORLD `mcep 40 维`、`bap 3 维`（仅审计/控制反演） |
++| F0 / voicing | WORLD `dio` + `stonemask`，200 Hz |
++| 控制量 | 6 维（能量/音高偏移/亮度/气声/张力/颤音），50 Hz（`ds_factor=4`） |
++| 音色参考 | `ref_mel`：**同人异句**参考；缺失时回退目标自身并告警（本次日志有出现） |
++
++### 1.3 切分规则（`01_extract_features.py: phrase_segments_from_align`）
++
++按静音段切乐句：`segment_sec=20.0`、`min_silence_sec=0.25`、`edge_silence_sec=0.3`、
++`max_segment_sec=60.0`；超长乐句优先在 pause 中点切，其次音素边界。
++`presegmented=1` 的样本（GTSinger 2000 条）整段不切。
++
++切分后段长分布（200 Hz 帧）：P5 604 / P25 1435 / **P50 2216** / P75 3204 / P95 3901，均值 2270
++→ 约 **3.0 s / 7.2 s / 11.1 s / 16.0 s / 19.5 s**，均值 11.35 s。
++
++### 1.4 归一化统计（`stats.json`，全量 9072 段拟合）
++
++- `acoustic_mean[:3] = [-60.75, -62.62, -61.14]`，`acoustic_std[:3] = [14.54, 14.32, 16.13]`（80 维，逐带）
++- `controls_p01 = [-0.868, -22.487, 0.061, 0.0, 0.0, -21.449]`
++- `controls_p99 = [1.176, -8.7e-12, 0.208, 222.93, 7.8125, -4.457]`
++- 控制量用 **1%/99% 百分位**归一化（`fit_control_normalizer`，scale 下限 1e-3）
++- 声学域归一化用 **VAE 的 `logmsp_mean/scale` 单一真源**（`config/vae_stats.json`），不是上面那组 WORLD 统计量
++
++### 1.5 划分
++
++`val_frac=0.1`、`val_split_mode=track`（**曲目级留出**：同一首歌的分段不会跨 train/val）。
++验证集禁增广。`augment_enabled=false`（本轮无增广）。
++
++## 2. 模型
++
++| 模块 | 配置 |
++|---|---|
++| 主干宽度 | `d_model=128`，`low_rate=50`，`high_rate=200`，`ds_factor=4` |
++| 乐谱编码器 | 3 层 Transformer，4 头，FFN 384，dropout 0.1，**局部双向注意力** `local_radius=[6,8,8,10]`（单侧音素半径），相对位置偏置，无绝对位置编码 |
++| 时长头 | 音素级，`dur_init_frames=25`，监督在 **log 帧空间** |
++| 声学解码器 | 200 Hz：6 个 ResBlock（kernel 5, dropout 0.05）+ 96 维 4 层卷积上采样支路，`dec_dim=128` |
++| 边界头 | `boundary_radius=1`，200 Hz，BCE |
++| F0 | `f0_mode=assisted`，`f0_expr_scale=0.0145`（乐谱音高 + 预测残差） |
++| 音色 | `spk_dim=256`，`spk_enc_channels=128`，`spk_mode=frozen`；低块第 4 层起 FiLM 注入；低秩 Adapter `timbre_rank=8` |
++| 短时辅助头 | 5 维（分带能量 / 短窗 RMS / 正向谱通量） |
++| 声码器 | VAE-SiFiGAN，**冻结**，`use_lora=true`(rank 8)，`first_layer_reinit=true` |
++| 判别器 | UnivNet（本轮 `use_entry_adv=false`，**不启用**） |
++| 不确定度头 | `use_uncertainty=false`（**关闭**） |
++| 扩散 | `use_diffusion=false` |
++
++## 3. 训练课程（condition scheduling）
++
++`total = max_steps = 30000`，`step` 从 0 起：
++
++| 机制 | 规则 |
++|---|---|
++| **仅乐谱批次**（score_only） | `step >= total//4` 且 `step % 3 == 0` → 用预测 F0/时长、跳过音频入口；**前 25% 步只用配对批次** |
++| 用预测时长 | 概率 `p_dur = schedule_prob(step, total, gt_phn_start=1.0, gt_phn_end=0.0)` 线性退火到 0 |
++| 用预测 F0 | `step >= total//4` 且（`step % 4 == 0` 或 `p_f0 < 0.5 且 step%2==0`）；前 25% 步禁用 |
++| 验证口径 | `eval_use_pred_dur=false`（用 GT 时长）、**强制预测 F0**（部署同构）、`_force_score_only=true` |
++
++## 4. 损失函数（完整公式）
++
++代码位置：`scripts/04_joint_finetune.py: make_step_fn()`、`svs/train/losses.py`、
++`svs/models/score_encoder.py: auxiliary_losses()`
++
++```
++L_total = L_mel + λ_bnd · L_bnd + λ_f0 · ( L_f0 + L_voicing + 0.1 · L_dur )
++
++L_mel   = L_L1 + λ_Δ1 · L_Δ1 + λ_Δ2 · L_Δ2 + λ_short · L_short
++```
++
++### 4.1 各项定义
++
++| 项 | 定义 | 权重（15h） |
++|---|---|---:|
++| `L_L1` | 80 维 log-mel(dB) 在 **VAE 归一化域** `(x-μ)/σ` 的 **masked L1**（按 `valid_len` 掩码，按通道平均） | 1.0 |
++| `L_Δ1` | 一阶时间差分 L1（同样归一化域，相邻帧掩码相乘） | `λ_Δ1 = lam_delta = 0.1` |
++| `L_Δ2` | 二阶时间差分 L1（归一化域） | `λ_Δ2 = lam_delta2 = 0.03` |
++| `L_short` | 5 维短时辅助头 vs `short_time_targets(mel)` 的 **SmoothL1**（masked） | `λ_short = lam_short = 0.1`（`use_short_loss=true`） |
++| `L_bnd` | 200 Hz 边界标签 `BCEWithLogits`（masked，`boundary_radius=1` 平滑） | `λ_bnd = lam_bnd = 1.0` |
++| `L_f0` | `MSE( f0_pred_semitone/12 , f0_gt_semitone/12 )`，**仅 GT 浊音帧且有效帧** | `λ_f0 = lam_f0 = 0.5` |
++| `L_voicing` | `BCEWithLogits(voicing_logits, voicing_gt)`，**仅有效帧**（padding 不计） | 同上 ×0.5 |
++| `L_dur` | `MSE( log(dur_pred) , log(dur_gt) )`，**仅有效音素** | 同上 ×0.5×0.1 = 0.05 |
++| `L_adv`（GRL） | 音频入口对抗（判别器） | `λ_adv=0.3` → **本轮不启用**（`use_entry_adv=false`） |
++| `L_bap` | 旧 43 维 mcep+bap 路径 | `λ_bap=5.0` → **不生效**（`bap_dim=0`） |
++| `L_unc` | 不确定度 NLL 正则 | `λ_unc=0.1` → **不生效**（`use_uncertainty=false`） |
++| `L_ssl` | SSL 单元交叉熵 | `λ_ssl=0.3` → **不启用**（15h lyric-only） |
++
++### 4.2 设计意图（便于评审判断合理性）
++
++- **归一化域 L1**：dB 静音 −140 dB 与有声 −20 dB 不再等权，逐带配平，避免静音主导
++- **Δ1/Δ2**：对常数与线性斜率不敏感 → 只约束"变化"和"加速度"，不与能量/音高旋钮冲突，
++  覆盖起音、极短辅音的时序细节
++- **短时辅助头**：显式给分带能量/短窗 RMS/谱通量监督，补 L1 对瞬态不敏感的问题
++- **F0 只在浊音帧算、用半音/12**：避免 `f0_to_semitone(0)=0` 造成 5 个八度量级不可约损失
++- **dur 在 log 空间**：原始帧数 MSE 会让时长项占损失 96.9–99%、梯度是 mel 的 126 倍（历史事故）
++
++## 5. 优化与 LR
++
++| 项 | 值 |
++|---|---|
++| 优化器 | AdamW |
++| 基础 LR | **2e-4**（`lr`），声学侧主干 |
++| weight decay | 0.01 |
++| LR 日程 | **warmup 500 步线性 → cosine 衰减到 `min_lr_ratio × lr = 2e-5`** |
++| 梯度裁剪 | `clip_grad_norm_` 全局范数 **1.0** |
++| 混合精度 | **AMP bf16**（本轮 CLI 开启；`15h.yaml` 默认 `amp: false`），bf16 无 GradScaler |
++| batch（本轮） | **`batch_size=16`，`grad_accum=1`，`max_valid_frames=25600`** |
++| batch（yaml 原值） | `batch_size=8`，`grad_accum=2`，`max_valid_frames=12800` |
++| 有效帧/update | 本轮约 **22.5 k 帧**；原配置约 21.5 k（2×10.75 k）→ **两者等价，故 LR 日程与步数语义不变** |
++| 分桶 | `bucket_by_length=true`（按 `valid_len` 贪心组批，减少 padding） |
++| 日志/保存 | `log_every=20`、`save_every=1000`、`keep_last_k=3`、`eval_every=500` |
++| 早停 | `early_stop_patience=8`（连续 8 次评估无改善即停） |
++| epochs | 每 update ≈82 s 有效音频 → 30000 步 ≈ 35 遍数据（yaml 注释口径） |
++
++> 为什么改 batch：按真实段长分布，`bs=8/cap=12800` 分桶后微批**平均只有 4.73 条 / 10 750 帧（≈54 s）**，
++> 对 64 GB 卡明显偏空。改为 `bs=16/cap=25600/accum=1` 保持每 update 有效帧不变，只减少每步开销。
++> 稳态实测从 3.7 it/s 提升到 **8.0 it/s**。
++
++## 6. 训练结果（真实 6000 步，早停）
++
++| 项 | 值 |
++|---|---|
++| 硬件 | BW-1 **单卡** 64 GB，AMP bf16 |
++| 步数 | **6000 / 30000**（早停） |
++| 早停原因 | `step 6000: val 连续 8 次未改善 (best=1.3078)` |
++| **best 验证指标** | **1.3078**（best.pt 存于 **step 2000**） |
++| 总耗时 | **1015.2 s**（16.9 min），`0.169 s/step` |
++
++### 6.1 验证指标轨迹（每 500 步）
++
++| step | best 更新后的 val（仅乐谱条件 mel 重建，归一化域 L1） |
++|---:|---:|
++| 500 | 1.5695 |
++| 1000 | 1.3536 |
++| 1500 | 1.3348 |
++| **2000** | **1.3078 ← best** |
++| 2500–6000 | 未再改善（8 次） |
++
++### 6.2 训练损失轨迹
++
++| step | loss | acoustic | boundary | mcep_l1 | delta_l1 | delta2_l1 | short_aux |
++|---:|---:|---:|---:|---:|---:|---:|---:|
++| 1 | 3.5638 | 1.2206 | 0.7242 | 0.9262 | 0.1014 | 0.0823 | 2.8173 |
++| 500 | 1.3251 | 0.7358 | 0.0829 | 0.6828 | 0.1185 | 0.1398 | 0.3699 |
++| 4060 | 0.9267 | 0.5908 | 0.0248 | — | — | — | — |
++| **6000** | **1.4998** | **0.4760** | **0.0263** | **0.4450** | **0.0921** | **0.0988** | **0.1886** |
++
++> 注意口径：日志里的 `acoustic` 不是纯重建 L1，而是 **`L_mel` 总和**（含 `λ_Δ1·L_Δ1 + λ_Δ2·L_Δ2 + λ_short·L_short`）；
++> 同时 `paired_mel` 被赋成同一个值（`04_joint_finetune.py`），这也是为什么 6000 步 `acoustic=0.476` 而总 `loss=1.4998`
++> —— 差值主要来自 `λ_bnd·L_bnd` 与 `λ_f0·(...)`。这是**指标命名缺陷**，评审时请以分量列（mcep_l1/delta/short/boundary）为准。
++
++## 7. 评审视角：已知的薄弱点（建议从这里问）
++
++1. **早停太早**：best 在 step 2000（总预算 30000 的 6.7%），随后 5000 步平台。三种可能，需外部判断优先级：
++   - LR 偏大（2e-4 + bs 16），后段 cosine 尚未降到低位就已早停
++   - 数据量（28.6 h）与 3.31 M 可训练参数不匹配，容量不是瓶颈而是优化/正则
++   - 课程在 step 7500 才引入"仅乐谱批次"，但 6000 步就停了 → **课程未真正执行**（验证一直用仅乐谱条件，训练侧未对齐，造成 val 与 train 分布不一致）
++2. **音色编码器随机初始化**（`--allow-random-spk`，E2-02 未闭合）→ 音色未学，可能占用容量
++3. **审计标签未用于训练**：mcep/bap 只记录不监督（`bap_dim=0`），控制反演依赖它们，但声学损失只用 mel
++4. **无增广**（`augment_enabled=false`），`dur_jitter/pitch_bend` 未启用
++5. **无 GAN、无声码器微调**（声码器全程冻结，只训声学侧）
++6. **不确定度头关闭**（`use_uncertainty=false`），`lam_unc` 是死配置
++7. **验证指标可解释性弱**：归一化域 L1，未换算回 dB，也没有 MCD/F0 RMSE/听感代理
++8. **指标命名混淆**：`acoustic` = `L_mel` 总和、`paired_mel` 与 `score_only_mel` 同值（§6.2 说明）
++9. **`04` 末尾打印 `0.0000`**：`history["score_only_mel"]` 为空时 `sum([])/max(1,0)`，与 `best_val_metric=1.3078` 矛盾（显示 bug）
++
++## 8. 复现/续训
++
++```bash
++# 完整复现（BW-1，单卡）
++bash scripts/hpc_bw/run_train_bw.sh
++# 等价命令
++run_py scripts/04_joint_finetune.py --config 15h \
++  --manifest .../feat15h/manifest.jsonl --stats .../feat15h/stats.json \
++  --device cuda --out .../out/step3_joint_bw --steps 30000 --allow-random-spk \
++  --overrides train.amp=true train.amp_dtype=bf16 \
++              train.batch_size=16 train.grad_accum=1 data.max_valid_frames=25600
++```
++
++```bash
++# 续训（从 step 6000 继续，先关掉早停以免再次触发）
++--ckpt .../out/step3_joint_bw/step_6000.pt --steps 30000 \
++  --overrides ... train.early_stop_patience=0
++```
++
++产物：`best.pt`（step 2000，122 361 261 B，sha256 `e8cd23a6…2353a`）、`joint.pt`（step 6000）、
++`step_2000/3000/4000/5000/6000.pt`、`train_stats.json`；另导出 `best_model_only.pt`（纯 `model`，101.7 MB）。
++
++## 9. 可直接抛给评审的具体问题
++
++1. `λ_bnd=1.0`、`λ_f0=0.5` 与 `L_mel` 同量级是否合理？6000 步时 `L_bnd=0.026` 已很小，是否应把权重降下来、
++   把容量让给 mel？
++2. 归一化域 L1 + Δ1(0.1) + Δ2(0.03) + short(0.1) 的组合，是否存在对谱细节过度平滑的风险？是否该加
++   多尺度 STFT 或感知损失（需判别器/预训练特征）？
++3. 课程（前 25% 配对、之后 1/3 步仅乐谱）在 6000 步早停下**根本没走到**（阈值 7500）。是否应改为按比例
++   提前（例如 `total` 用"实际期望步数"而非配置上限）？
++4. 只有 28.6 h 数据时，3.31 M 可训练参数 + d_model=128 是否偏大？是否该先做小模型对照？
++5. 验证指标换成 dB 域 MCD / F0 RMSE / voicing F1 是否更有说服力？
++6. 早停 patience=8 × 500 步 = 4000 步，在 30000 预算下是否过于激进？
++
++---
++
++## 10. 整改落实（2026-12-19 实验 0/1 基础设施；非重训结果）
++
++本节记录根据外部回复 `docs/answer-20261219.md` 完成的**代码/日志/验证基础设施**改动；
++真实重训仍在 GPU/HPC 上进行，本文不声称任何新的收敛结论。
++
++### 10.1 训练/验证条件错位与课程
++
++- 原实现：`step >= total//4`（30k 配置 => 7500 步）启动 pred F0 / score-only，
++  本轮 6000 步早停，课程从未启动；验证却强制 `_force_pred_f0=true`、`_force_score_only=true`。
++- 现实现：`svs/train/curriculum.py` 以**绝对步数连续概率**抽样：
++  `p_pred_f0` 500→2000 由 0→1、`p_pred_dur` 1000→3000 由 0→1、
++  `p_score_only` 1500→4500 由 0→0.33，确定性哈希抽样可复现且相邻步无跳变。
++  验证固定测四条件 `gt_dur_gt_f0 / gt_dur_pred_f0 / pred_dur_gt_f0 / pred_dur_pred_f0`，
++  主条件默认 `gt_dur_pred_f0`（`eval_primary_condition` 可配），early-stop/best 与之绑定。
++- `config/15h.yaml` 的 `early_stop_patience` 改为 **0**（预算仍 30000，至少跑完 12000 步课程阶段）。
++- `eval_use_pred_dur=false` 的前提已写清：部署 `08_infer.py` 默认不传 `--use-pred-dur`，
++  使用**外部给定的准确时长**；`--use-pred-dur` 才是时长模型预测，四条件验证覆盖两种来源。
++
++### 10.2 日志拆分、损失消融与命名
++
++- 04 每步记录 `mel_l1/delta1/delta2/short/boundary/f0/voicing/duration/total`，并成对记录
++  `*_raw/*_weighted`（如 `delta1_weighted = lam_delta × delta1_raw`），训练与验证同口径；
++  另有条件概率、有效/有声帧数、`grad_norm`、`learning_rate`。
++- `λ_f0` 拆为 `λ_pitch=0.5 / λ_voicing=0.5 / λ_duration=0.05`，默认与旧式
++  `λ_f0*(f0+voicing+0.1*dur)` 等效；`loss_variant=a|b|c|d` 对应专家建议的 A/B/C/D 消融。
++- 80 维 log-mel 重建的日志主键由 `mcep_l1` 改为 `mel_l1`，旧键保留为同值别名。
++- 日志键语义：`acoustic` 是加权 mel 域总和（含 Δ1/Δ2/short）；`paired_mel` 与
++  `score_only_mel` 取同一个 mel 域总和，**仅区分本步模型输入是否走纯乐谱分支**，
++  并非「有没有音频监督目标」——两者都有配对 mel 目标。验证统一强制走仅乐谱分支，
++  四条件只切换 duration/F0 来源。
++
++### 10.3 验证指标与审计
++
++- `svs/train/metrics.py` 新增原始 dB 域 mel MAE（高/低频分区）、LSD、Δmel、瞬态/静音/
++  有声/无声区域误差、F0 RMSE(cents)/corr/octave error、voicing P/R/F1、unvoiced FPR、
++  duration MAE(帧/ms)/MAPE、boundary F1/onset 位置误差，以及 source/singer/ref 回退分组。
++- 启动时落盘 `param_audit.json` 与 `ref_fallback_audit.json`：
++  - `vocoder.frozen=true` 时 04 不训练声码器；VAE-SiFiGAN wrapper **不消费 LoRA**
++    （`lora_injected=0`），`first_layer_reinit` 在 04 为空操作（未重初始化任何参数）；
++    旧 sifigan 后端在 07 的 `--pretrained` 分支改为**先加载再重初始化** input_conv，
++    且只冻结已加载官方权重的 LoRA base，避免随机 base 被永久锁死。
++  - `ref_mel` 回退统计覆盖 train/val、per singer、per source（含分段长度），
++    `data.forbid_ref_fallback=true` 时存在回退即 `RuntimeError`（音色实验 A–D 用）。
++- `04` 末尾空 `history` 不再打印 `0.0000`，改 `N/A` + 告警；`best_val_metric` 与打印指标同源，
++  checkpoint metadata 写入完整验证字典；时间拆分为 pure-train/eval/checkpoint/total。
++
++### 10.4 实验矩阵（操作口径）
++
++| 实验 | 操作 | 观察 |
++|---|---|---|
++| 0（审计） | 15h 默认配置（关早停），跑 ≥12000 步 | 四条件曲线、拆分损失、审计 JSON |
++| 1（课程） | 已落在 15h 默认课程键 | 与旧 best 比：训练末/四条件/各损失分量 |
++| 2（LR） | `--steps 8000\|15000\|30000`（固定步数、无早停） | 完整验证曲线，不混改课程/损失 |
++| 3（损失） | `--overrides train.loss_variant=a\|b\|c\|d` | 高频/瞬态/F0/F1/听感；边界/F0/dur 固定 |
++| 4（音色） | `spk_mode`、`--allow-random-spk`、`data.forbid_ref_fallback=true` | no/random/pretrained/adapter；禁止目标自参考 |
++| 5（容量） | `--overrides model.d_model=64\|192` | 同课程/验证/步数比较吞吐与指标 |
++
++回归：`python scripts/smoke_test.py`（135/135）、`python scripts/smoke_controls.py`（15/15）、
++`02/03/04 --config smoke --synthetic --steps 2`；Windows 下需先设
++`$env:PYTHONUTF8=1; $env:PYTHONIOENCODING='utf-8'`。
+diff --git a/scripts/04_joint_finetune.py b/scripts/04_joint_finetune.py
+index a2f27d0..ad63805 100644
+--- a/scripts/04_joint_finetune.py
++++ b/scripts/04_joint_finetune.py
+@@ -6,11 +6,28 @@
+ 音频的 80 维 log-mel(dB)（没有目标就无法计算重建损失）。因此"仅乐谱验证损失"=
+ 给定纯乐谱条件时重建目标 mel 的误差，衡量"脱离音频输入后乐谱条件是否足够"，
+ 而非"没有音频目标"。音频入口重建分数不作为成功标准。
++
++2026-12-19（docs/answer-20261219.md）实验 0：
++- 条件由 `svs.train.curriculum.sample_condition` 按**绝对步数连续概率**抽样，
++  不再用 `step >= total // 4` 硬阈值（早停时课程根本没启动）；
++- 验证四种条件组合（GT/pred dur × GT/pred F0），主条件由 `eval_primary_condition`
++  指定，早停/best 与之绑定；
++- 损失拆分记录 `mel_l1/delta1/delta2/short/boundary/f0/voicing/duration/total`
++  以及各自的 raw/weighted，train 与 val 同口径；
++- 边界/F0/清浊/时长指标的 dB 域验证由 `svs.train.metrics.compute_validation_metrics`
++  计算，分组（source/singer/ref 是否回退）在 collate 的 batch 字段上完成；
++- 启动即打印参数冻结/LoRA/reinit 审计与 ref_mel 回退审计并落盘 JSON。
++
++部署 duration 语义（勿混淆）：`SVSSystem.infer(..., use_pred_dur=False)` 默认使用
++**外部给定的 phn_dur**（准确时长，08_infer 不传 `--use-pred-dur` 即此路径），
++所以 `eval_use_pred_dur=false` 的主验证口径成立；`--use-pred-dur` 才切到时长模型
++dur_head 的预测值（另有规则/其它模型提供时同理）。四条件验证把两种来源都覆盖。
+ """
+ from __future__ import annotations
+ 
+ import argparse
+ import json
++import math
+ import os
+ import sys
+ 
+@@ -24,56 +41,54 @@ from scripts_common import (
+     freeze_for_acoustic_training, configure_spk_encoder, freeze_legacy_unused,
+ )
+ from svs.models.adversarial import entry_adv_loss
+-from svs.train.losses import (frame_mask, acoustic_reconstruction, schedule_prob,
+-                              mel_delta_loss, mel_delta_delta_loss, short_time_loss)
++from svs.train.losses import (
++    frame_mask, acoustic_reconstruction, mel_delta_loss, mel_delta_delta_loss,
++    short_time_loss, resolve_aux_lambdas, resolve_mel_loss_weights,
++)
++from svs.train.curriculum import EVAL_CONDITIONS, curriculum_probs, sample_condition
++from svs.train.metrics import compute_validation_metrics
+ from svs.train.trainer import Trainer
++from svs.train.audit import (
++    audit_parameters, print_param_audit, save_param_audit,
++    audit_ref_fallback, print_ref_fallback_audit, save_ref_fallback_audit,
++)
++
++
++def _batch_groups(batch):
++    """把 collate 产出的分组字段转成 metrics.compute_validation_metrics 的 groups。"""
++    groups = []
++    for key, prefix in (("source_ids", "by_source"), ("singer_ids", "by_singer")):
++        ids, labels = batch.get(key), batch.get(key.replace("_ids", "_labels"))
++        if torch.is_tensor(ids):
++            groups.append({"prefix": prefix, "ids": ids, "labels": labels or {}})
++    ref = batch.get("reference_is_target")
++    if torch.is_tensor(ref):
++        ids = ref.reshape(-1).long()
++        groups.append({"prefix": "by_ref", "ids": ids,
++                       "labels": {0: "external", 1: "fallback"}})
++    return groups
+ 
+ 
+ def make_step_fn():
+     def step_fn(model, batch, cfg, step):
+         spk = model.spk_encoder(batch["ref_mel"])
+-        total = max(1, cfg.train.max_steps)
+-        p_dur = schedule_prob(step, total, cfg.train.gt_phn_start, cfg.train.gt_phn_end)
+-        p_f0 = schedule_prob(step, total, cfg.train.gt_f0_start, cfg.train.gt_f0_end)
+-        # 方案要求训练后期才增加「只有乐谱」批次：前 25% 步只用配对批次。
+-        # 审查 P1-4：验证时 Trainer 设 cfg.train._force_score_only=True，
+-        # 使早停真正监控「仅乐谱验证损失」而非 step=0 恒 False 的配对损失。
+-        score_only = bool(getattr(cfg.train, "_force_score_only", False)) or (
+-            (step >= total // 4) and (step % 3 == 0))
+-        # 审查 P2-1：方案 §4 要求 GT 时长曝光 ≥50%。旧 `step%5==0` 无条件 20%
+-        # pred-dur + 后期 `step%2==0` 使后半 GT 曝光跌到 40%。改为纯概率抽样
+-        # pred-dur（p_dur 是 GT 概率，pred 概率=1-p_dur），硬上限 pred≤50%，
+-        # 保证全程 GT≥50%。用 (step*37 % 101)/101 作确定性伪随机，可复现且与
+-        # score_only(step%3)、pred_f0(step%4) 的周期互质，避免相干。
+-        # 上限取 0.45（非 0.5）留确定性采样的有限样本余量，保证长程 GT≥50%。
+-        pred_prob = min(0.45, 1.0 - p_dur)
+-        use_pred_dur = (step * 37 % 101) / 101.0 < pred_prob
+-        # Trainer 验证期经 eval_overrides 注入 _force_pred_dur，使早停明确监控
+-        # 「预测时长 + 预测 F0」的部署同构场景（方案 §6 自动模式），而非 teacher-forced。
+-        force_pd = getattr(cfg.train, "_force_pred_dur", None)
+-        if force_pd is not None:
+-            use_pred_dur = bool(force_pd)
+-        # 审查 P3-3：与 score_only 课程一致（前 25% 步只用配对/GT 批次），
+-        # pred_f0 也在前 25% 步禁用——step0 就用未训练好的预测 F0 会污染早期
+-        # 解码条件与 aux 监督。验证期 _force_pred_f0 可强制开启（部署同构）。
+-        force_pf = getattr(cfg.train, "_force_pred_f0", None)
+-        if force_pf is not None:
+-            use_pred_f0 = bool(force_pf)
+-        else:
+-            use_pred_f0 = (step >= total // 4) and (
+-                (step % 4 == 0) or (p_f0 < 0.5 and step % 2 == 0))
+-
++        # 连续概率课程 + 确定性抽样；验证期 _force_* 覆盖优先（见 curriculum）。
++        cond = sample_condition(cfg, step)
++        probs = cond["probs"]
++        use_pred_f0 = bool(cond["use_pred_f0"])
++        use_pred_dur = bool(cond["use_pred_dur"])
++        score_only = bool(cond["score_only"])
+         # 全量200Hz：score_encoder 只前向一次（forward_200），输出既喂解码条件、
+-        # 又参与 aux 监督；批内 phn_dur 已由 dataset 归一到 200Hz 帧（5ms/帧）。
+-        # 单次编码保证「解码用 f0」与「aux 监督的 f0_pred」同一次 dropout 采样。
++        # 又参与 aux 监督；单次编码保证「解码用 f0」与「aux 的 f0_pred」同源。
++        # 注意：这里不再用 `score_only or use_pred_f0`——四条件验证中的
++        # gt_dur_gt_f0 明明 _force_score_only=True（跳过音频入口），但必须真用 GT F0。
+         score = model.score_encoder.forward_200(
+             batch["phn_id"], batch["phn_dur"], batch["note_pitch"],
+             target_frames=batch["acoustic"].shape[-1], use_pred_dur=use_pred_dur,
+-            # P1-2：边界标签恒用真值时长，预测时长步不让标签跟预测 onset 漂移
++            # P1-2：边界标签恒用真值时长，预测时长步不让标签跟预测 onset 漂移。
+             boundary_dur=batch["phn_dur"],
+         )
+-        # f0_pred/voicing_pred 已是 200Hz，与声学帧同精度，无需再插值上采样。
+-        if score_only or use_pred_f0:
++        if use_pred_f0:
+             f0_used, vo_used = score["f0_pred"], score["voicing_pred"]
+         else:
+             f0_used, vo_used = batch["f0"], batch["voicing"]
+@@ -85,85 +100,147 @@ def make_step_fn():
+             voicing_override=vo_used, score=score, return_aux=True,
+             valid_len=batch.get("valid_len"),
+         )
+-        # acoustic / boundary / valid_len 全为 200Hz，frame_mask 无需 //ds_factor。
+         mask = frame_mask(batch["valid_len"], batch["acoustic"].shape[-1])
+-        mel_loss, extra = acoustic_reconstruction(
++        # ---- 损失消融（A/B/C/D）：生效权重由 resolve_mel_loss_weights 统一决定 ----
++        mel_w = resolve_mel_loss_weights(cfg)
++        mel_recon, extra = acoustic_reconstruction(
+             ly["acoustic"], batch["acoustic"], cfg=cfg,
+             logvar=ly.get("logvar"), lam_unc=cfg.train.lam_unc, mask=mask,
+         )
+-        # 方案§4：一阶+二阶 mel 差分损失（覆盖起音/极短辅音的加速度）。
+-        # 在归一化域求差分，cfg.data.vae_mean/scale 单一真源；缺 stats 回退 0/1。
++        # 纯 mel L1（旧 43 维路径 bap_dim>0 时 extra["mel_l1"] 只含 mcep 分组；
++        # mel_recon 另含 lam_bap*bap，用 mel_recon_raw 单独记录，不混入 mel_l1）。
++        mel_l1_raw = float(extra["mel_l1"])
++        mel_recon_raw = float(mel_recon.detach())
+         d_cfg = getattr(cfg, "data", None)
+         vmean = getattr(d_cfg, "vae_mean", 0.0) if d_cfg is not None else 0.0
+         vscale = getattr(d_cfg, "vae_scale", 1.0) if d_cfg is not None else 1.0
+         C_pred = ly["acoustic"].shape[1]
+-        if not (isinstance(vmean, (list, tuple)) and len(vmean) == C_pred):
++        if not (isinstance(vmean, (list, tuple)) and len(vmean) == C_pred
++                and isinstance(vscale, (list, tuple)) and len(vscale) == C_pred):
+             vmean, vscale = 0.0, 1.0
+-        lam_d1 = float(getattr(cfg.train, "lam_delta", 0.0))
+-        lam_d2 = float(getattr(cfg.train, "lam_delta2", 0.0))
+-        d1 = mel_delta_loss(ly["acoustic"], batch["acoustic"], mask=mask,
+-                            vmean=vmean, vscale=vscale) if lam_d1 > 0 else mel_loss * 0.0
+-        d2 = mel_delta_delta_loss(ly["acoustic"], batch["acoustic"], mask=mask,
+-                                  vmean=vmean, vscale=vscale) if lam_d2 > 0 else mel_loss * 0.0
+-        mel_loss = mel_loss + lam_d1 * d1 + lam_d2 * d2
+-        extra = dict(extra)
+-        extra["delta_l1"] = float(d1.detach())
+-        extra["delta2_l1"] = float(d2.detach())
+-        if "short_aux" in ly and bool(getattr(cfg.train, "use_short_loss", False)):
+-            short_val = short_time_loss(ly["short_aux"], batch["acoustic"], mask)
+-            mel_loss = mel_loss + float(getattr(cfg.train, "lam_short", 0.1)) * short_val
+-            extra["short_aux"] = float(short_val.detach())
+-        # 审查 P1-5：用 200Hz 平滑边界标签（score 现场构造），不用 npz 块状标签。
+-        # 第七轮审查 Q1（P0）：boundary_logits/target [B,T]，mask [B,1,T] 必须
+-        # squeeze(1) 到 [B,T]，否则广播成 [B,B,T] 造成跨样本混权/梯度放大。
++        d1 = (mel_delta_loss(ly["acoustic"], batch["acoustic"], mask=mask,
++                             vmean=vmean, vscale=vscale)
++              if mel_w["delta1"] > 0 else mel_recon * 0.0)
++        d2 = (mel_delta_delta_loss(ly["acoustic"], batch["acoustic"], mask=mask,
++                                   vmean=vmean, vscale=vscale)
++              if mel_w["delta2"] > 0 else mel_recon * 0.0)
++        delta1_raw, delta2_raw = float(d1.detach()), float(d2.detach())
++        short_raw = 0.0
++        mel_total = mel_recon + mel_w["delta1"] * d1 + mel_w["delta2"] * d2
++        if mel_w["short"] > 0 and "short_aux" in ly:
++            short = short_time_loss(ly["short_aux"], batch["acoustic"], mask)
++            short_raw = float(short.detach())
++            mel_total = mel_total + mel_w["short"] * short
++        # P0：boundary_logits/target [B,T]，mask [B,1,T] 必须 squeeze(1) 到 [B,T]。
+         bnd_target = ly["score"]["boundary"]
+         bnd_mask = frame_mask(batch["valid_len"], bnd_target.shape[-1]).squeeze(1)
+-        bnd_loss = ((F.binary_cross_entropy_with_logits(
++        bnd = (F.binary_cross_entropy_with_logits(
+             ly["boundary_logits"], bnd_target, reduction="none"
+-        ) * bnd_mask).sum() / (bnd_mask.sum() + 1e-8))
+-        # aux 真值用 200Hz 的 f0/voicing（不再用抹平边界的 f0_50/voicing_50）。
++        ) * bnd_mask).sum() / (bnd_mask.sum() + 1e-8)
++        # λ_f0 拆成 pitch/voicing/duration 三项（默认 0.5/0.5/0.05 与旧式等效）。
++        aux_w = resolve_aux_lambdas(cfg)
+         aux = model.score_encoder.auxiliary_losses(
+             ly["score"]["dur_pred"], batch["phn_dur"],
+             ly["score"]["f0_pred"], ly["score"]["voicing_pred"],
+             batch["f0"], batch["voicing"],
+             voicing_logits=ly["score"].get("voicing_logits"),
+-            phn_id=batch["phn_id"],
+-            valid_len=batch["valid_len"],
+-        )
+-        loss = mel_loss + cfg.train.lam_bnd * bnd_loss + cfg.train.lam_f0 * (
+-            aux["f0"] + aux["voicing"] + 0.1 * aux["dur"]
++            phn_id=batch["phn_id"], valid_len=batch["valid_len"],
+         )
++        pitch, voicing, duration = aux["f0"], aux["voicing"], aux["dur"]
++        pitch_raw, voicing_raw, duration_raw = (float(pitch.detach()),
++                                                float(voicing.detach()),
++                                                float(duration.detach()))
++        lam_bnd = float(getattr(cfg.train, "lam_bnd", 1.0))
++        loss = (mel_total + lam_bnd * bnd
++                + aux_w["pitch"] * pitch + aux_w["voicing"] * voicing
++                + aux_w["duration"] * duration)
++        total_raw = float(loss.detach())
++        # ---- train/val 同口径分量日志（raw/weighted 成对）----
++        vo_gt = batch.get("voicing")
++        voiced_count = (float(((vo_gt > 0.5).float() * mask.squeeze(1)).sum())
++                        if vo_gt is not None else 0.0)
+         metrics = {
+-            "acoustic": mel_loss.item(), "boundary": bnd_loss.item(),
+-            "score_only_mel" if score_only else "paired_mel": mel_loss.item(),
++            "mel_l1": mel_l1_raw, "mel_l1_raw": mel_l1_raw,
++            "mel_l1_weighted": mel_l1_raw, "mel_recon_raw": mel_recon_raw,
++            "delta1": delta1_raw, "delta1_raw": delta1_raw,
++            "delta1_weighted": mel_w["delta1"] * delta1_raw,
++            "delta2": delta2_raw, "delta2_raw": delta2_raw,
++            "delta2_weighted": mel_w["delta2"] * delta2_raw,
++            "short": short_raw, "short_raw": short_raw,
++            "short_weighted": mel_w["short"] * short_raw,
++            "boundary": float(bnd.detach()), "boundary_raw": float(bnd.detach()),
++            "boundary_weighted": lam_bnd * float(bnd.detach()),
++            "f0": pitch_raw, "f0_raw": pitch_raw,
++            "f0_weighted": aux_w["pitch"] * pitch_raw,
++            "voicing": voicing_raw, "voicing_raw": voicing_raw,
++            "voicing_weighted": aux_w["voicing"] * voicing_raw,
++            "duration": duration_raw, "duration_raw": duration_raw,
++            "duration_weighted": aux_w["duration"] * duration_raw,
++            "total": total_raw,
++            # 调度概率（期望曝光）与实际采用的布尔标志分开记录。
++            "p_gt_dur": probs["p_gt_dur"], "p_pred_dur": probs["p_pred_dur"],
++            "p_score_only": probs["p_score_only"], "p_pred_f0": probs["p_pred_f0"],
++            "use_gt_dur": float(not use_pred_dur), "use_pred_dur": float(use_pred_dur),
++            "use_gt_f0": float(not use_pred_f0), "use_pred_f0": float(use_pred_f0),
++            "score_only": float(score_only),
++            "valid_frame_count": float(mask.sum()),
++            "voiced_frame_count": voiced_count,
++            # 旧脚本/旧日志兼容键。
++            "acoustic": float(mel_total.detach()),
++            "delta_l1": delta1_raw, "delta2_l1": delta2_raw, "short_aux": short_raw,
+             "pred_f0" if use_pred_f0 else "gt_f0": float(use_pred_f0),
+         }
++        metrics["score_only_mel" if score_only else "paired_mel"] = float(mel_total.detach())
++        metrics.update(extra)   # 含 mel_l1 / mcep_l1 别名 / bap_l1
+         if not score_only and bool(getattr(cfg.train, "use_entry_adv", True)):
+-            # E1-14 方案 A（15h lyric-only 路线）：use_entry_adv=false 时全程不读
+-            # ssl_units、不触碰 audio_entry/disc（教师分支整段跳过，见 main 冻结逻辑）。
+-            # 教师分支 detach：GRL 不应反向推动音频入口，否则会把音频入口推向歌词分布。
+-            # 音频入口是 50Hz，上采样到 200Hz 与歌词入口 content 对齐后再做 GRL。
++            # E1-14 方案 A：use_entry_adv=false 时全程不读 ssl_units、不碰 audio_entry/disc。
++            # 教师分支 detach：GRL 不应反向推动音频入口。入口 50Hz 上采样到 200Hz 对齐。
+             feat_audio = model.audio_entry(batch["ssl_units"]).detach()
+             feat_audio = F.interpolate(feat_audio, size=ly["content"].shape[-1], mode="nearest")
+             adv = entry_adv_loss(model.disc, feat_audio, ly["content"], cfg.train.grl_alpha,
+                                  valid_len=batch["valid_len"])
+             loss = loss + cfg.train.lam_adv * adv
+             metrics["adv"] = adv.item()
+-        metrics.update(extra)
++            metrics["total"] = float(loss.detach())
++        if bool(getattr(cfg.train, "_eval_mode", False)):
++            # 验证附加原始 dB 域指标（与 train 分量同字典返回，Trainer 自动聚合）。
++            metrics.update(compute_validation_metrics(
++                ly["acoustic"], batch["acoustic"], valid_len=batch.get("valid_len"),
++                f0_pred=score["f0_pred"], f0_gt=batch["f0"],
++                voicing_pred=score["voicing_pred"], voicing_gt=batch["voicing"],
++                dur_pred=score["dur_pred"], dur_gt=batch["phn_dur"],
++                phn_id=batch["phn_id"],
++                boundary_logits=ly.get("boundary_logits"),
++                boundary_target=bnd_target,
++                frame_rate=float(getattr(cfg.data, "mel_frame_rate", 200.0)),
++                ref_fallback=batch.get("reference_is_target"),
++                groups=_batch_groups(batch),
++            ))
+         return loss, metrics
+     return step_fn
+ 
+ 
++def final_summary(stats):
++    """返回 (打印串, best 数值)；无有效指标时打印 N/A，best 与打印同一变量。"""
++    key = stats.get("val_metric_key") or stats.get("best_val_metric_key")
++    val = stats.get("best_val_metric")
++    if val is None and key:
++        seq = (stats.get("history") or {}).get(key) or []
++        if seq:
++            val = sum(float(x) for x in seq) / max(1, len(seq))
++    if val is None or not math.isfinite(float(val)):
++        print(f"[step3][WARN] 无有效验证指标 {key!r}（history 为空 / ckpt 元数据缺 "
++              "best_val_metric）；打印 N/A，不得伪造 0.0000")
++        return "N/A", None
++    return f"{key}={float(val):.4f}", float(val)
++
++
+ def main():
+     p = add_common_args(argparse.ArgumentParser(description=__doc__), __doc__)
+     args = p.parse_args()
+     cfg, dataset, loader, model = build(args)
+-    # E1-14 方案 A：15h lyric-only 路线（train.use_entry_adv=false）全程不读
+-    # ssl_units、不训 audio_entry/disc；主路线默认 true 保持 GRL 教师分支。
++    # E1-14 方案 A：15h lyric-only 路线全程不读 ssl_units、不训 audio_entry/disc。
+     use_adv = bool(getattr(cfg.train, "use_entry_adv", True))
+-    # 审查 P1-3（报告二）：audio_entry 在 Step3 里唯一用途是 GRL 教师
+-    # feat_audio = audio_entry(...).detach()，拿不到任何梯度。把它放进 optimizer
+-    # 只是静默占位（浪费 AdamW 状态、误导「解冻联合微调」表述）。这里显式冻结它。
+     trainable_front = [model.score_encoder, model.lyric_entry, model.decoder]
+     if use_adv:
+         trainable_front = trainable_front + [model.disc]
+@@ -174,7 +251,7 @@ def main():
+     if not use_adv:
+         set_requires_grad([model.disc], False)
+         backend_frozen = backend_frozen + [model.disc]
+-    # §2 顺序依赖（审查 P2）：音色编码器默认冻结；须先 01d 预训练 + --spk-ckpt 加载。
++    # §2 顺序依赖：音色编码器默认冻结；须先 01d 预训练 + --spk-ckpt 加载。
+     spk_mode = str(getattr(cfg.train, "spk_mode", "frozen")).lower()
+     spk_frozen = configure_spk_encoder(model, cfg, spk_mode)
+     backend_frozen = backend_frozen + spk_frozen
+@@ -194,21 +271,51 @@ def main():
+                     weight_decay=cfg.train.weight_decay)
+     assert_trainable_matches_optimizer(model, opt, context="step3")
+     out = default_out(args, "step3_joint")
++    print(f"[step3] 条件课程起点概率={curriculum_probs(cfg, 0)}（绝对步数连续调度）")
++    # ---- 实验 0：启动审计（参数冻结/LoRA/reinit + ref_mel 回退）----
++    audits = {}
++    if bool(getattr(cfg.train, "audit_params", True)):
++        audits["params"] = audit_parameters(model, cfg=cfg, optimizer=opt, context="step3")
++        print_param_audit(audits["params"])
++        save_param_audit(os.path.join(out, "param_audit.json"), audits["params"])
++    ref_audit = getattr(dataset, "_ref_fallback_audit", None)
++    if ref_audit is not None and bool(getattr(cfg.data, "audit_ref_fallback", True)):
++        audits["ref_fallback"] = ref_audit
++        save_ref_fallback_audit(os.path.join(out, "ref_fallback_audit.json"), ref_audit)
+     step_fn = make_step_fn()
+     scheduler, eval_loader, eval_kwargs = build_acoustic_train_extras(cfg, dataset, opt)
+-    # 验证强制预测时长（部署同构）：可用 --overrides train.eval_use_pred_dur=false 关闭。
+-    eval_pred_dur = bool(getattr(cfg.train, "eval_use_pred_dur", True))
++    # 四条件验证：cond 覆写 eval_overrides；主条件决定 early-stop/best。
++    # 旧单条件路径保留 eval_use_pred_dur / _force_pred_f0 语义以兼容旧配置。
++    four = bool(getattr(cfg.train, "eval_four_conditions", True))
++    legacy_pred_dur = bool(getattr(cfg.train, "eval_use_pred_dur", True))
++    if four and eval_loader is not None:
++        eval_conds = EVAL_CONDITIONS
++        eval_overrides = {}
++        primary = str(getattr(cfg.train, "eval_primary_condition", "gt_dur_pred_f0"))
++        if primary not in eval_conds:
++            print(f"[step3][WARN] eval_primary_condition={primary!r} 不在四条件中，"
++                  f"回退 gt_dur_pred_f0")
++            primary = "gt_dur_pred_f0"
++        print(f"[step3] 验证四条件={list(eval_conds)}，主条件={primary}"
++              "（legacy eval_use_pred_dur 在四条件下由条件覆写）")
++    else:
++        eval_conds = None
++        eval_overrides = {"_force_pred_dur": legacy_pred_dur, "_force_pred_f0": True}
++        primary = str(getattr(cfg.train, "eval_primary_condition", "val_loss"))
+     trainer = Trainer(cfg, model, opt, out, device=torch.device(args.device),
+                       frozen_modules=backend_frozen,
+                       scheduler=scheduler, eval_loader=eval_loader,
+                       eval_fn=step_fn, eval_score_only=True,
+-                      eval_overrides={"_force_pred_dur": eval_pred_dur,
+-                                      "_force_pred_f0": True}, **eval_kwargs)
++                      eval_overrides=eval_overrides,
++                      eval_conditions=eval_conds, eval_primary_condition=primary,
++                      **eval_kwargs)
+     stats = trainer.run(loader, step_fn, ckpt_name="joint.pt")
++    record = {k: v for k, v in stats.items() if k != "history"}
++    record["audits"] = audits
+     with open(os.path.join(out, "train_stats.json"), "w", encoding="utf-8") as fh:
+-        json.dump({k: v for k, v in stats.items() if k != "history"}, fh, indent=2)
+-    so = stats["history"].get("score_only_mel", [])
+-    print(f"[step3] 完成；仅乐谱 80维 log-mel 重建={sum(so)/max(1,len(so)):.4f}（成功标准），目录={out}")
++        json.dump(record, fh, indent=2, ensure_ascii=False, default=str)
++    summary, _best = final_summary(stats)
++    print(f"[step3] 完成；验证主指标 {summary}（与 best_val_metric 同源），目录={out}")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/07_train_vocoder.py b/scripts/07_train_vocoder.py
+index f02eb33..65ae653 100644
+--- a/scripts/07_train_vocoder.py
++++ b/scripts/07_train_vocoder.py
+@@ -349,24 +349,44 @@ def main():
+             q.requires_grad_(False)
+ 
+     pretrain = args.pretrained or getattr(cfg.vocoder, "pretrained", None)
++    first_reinit = bool(getattr(cfg.vocoder, "first_layer_reinit", True))
+     load_report = None
+     if pretrain:
+-        if getattr(cfg.vocoder, "first_layer_reinit", True):
+-            model.vocoder.reinit_first_layer()
++        # 2026-12-19 审计：先加载（load_pretrained 在 first_reinit 时跳过 input_conv），
++        # 再按配置重初始化官方 43 维输入域的第一层。顺序不可颠倒：先 reinit 再 load
++        # 会让「是否重初始化」取决于键名过滤而非配置，且无法确认冻结发生在其后。
+         load_report = model.vocoder.load_pretrained(pretrain)
++        if arch == "sifigan" and first_reinit:
++            model.vocoder.reinit_first_layer()
++            print("[vocoder] 先 load 再 reinit_first_layer(input_conv)：该层未从 ckpt 加载、"
++                  "保持可训，不会被冻结成随机入口")
++        elif arch == "vae_sifigan" and first_reinit:
++            print("[vocoder] vae_sifigan.reinit_first_layer 为空操作（VAD 输入域与预训练一致），"
++                  "未重初始化任何参数")
+     else:
+         if arch == "vae_sifigan":
+             print("[vocoder] 未提供 --pretrained：vae_sifigan 构造时已加载自带 checkpoint，本次不显式重载")
+         else:
+             print("[vocoder] 警告：未提供 --pretrained，将从零初始化生成器（质量上限下降）")
+ 
++    # 冻结/LoRA 语义审计：配置与实际行为不一致时显式告警（详见 svs.train.audit）。
++    if bool(getattr(cfg.vocoder, "frozen", False)):
++        print("[vocoder][WARN] cfg.vocoder.frozen=true 但本次 --unfreeze 微调生成器；"
++              "正式训练应保持 frozen=true 且不传 --unfreeze")
++    if bool(getattr(cfg.vocoder, "use_lora", False)):
++        if arch == "vae_sifigan":
++            print("[vocoder][WARN] vocoder.use_lora=true 但 vae_sifigan wrapper 不消费 LoRA"
++                  "（lora_injected=0），此配置为死配置")
++        else:
++            print("[vocoder] use_lora=true：sifigan 后端 LoRA 已注入；"
++                  "仅已加载官方权重的 base 冻结，A/B 矩阵可训")
++
+     # 官方判别器权重可选加载：结构不同，失败绝不影响训练
+     disc_pretrain = getattr(cfg.discriminator, "pretrained", None)
+     if disc_pretrain:
+         model.voc_disc.try_load_official_pretrained(disc_pretrain)
+ 
+     # 生成器参数全部进 optimizer；sn.* / fn.* 通过 param group 分层 LR。
+-    first_reinit = bool(getattr(cfg.vocoder, "first_layer_reinit", True))
+     # 只有真正加载进权重的键才享受 sn.* 极低 LR；预训练权重若全被 skip
+     # （形状不匹配 / 键名对不上），必须按从零初始化处理，否则 sn.* 会被 1e-5 锁死。
+     # vae_sifigan 的权重在 wrapper 构造时已从 vae_checkpoint 加载（load_report 为 None），
+diff --git a/scripts/scripts_common.py b/scripts/scripts_common.py
+index a87dd68..a5d9e47 100644
+--- a/scripts/scripts_common.py
++++ b/scripts/scripts_common.py
+@@ -269,6 +269,23 @@ def build(args, need_model=True, deploy=False):
+               + ("（歌手级留出，未见面歌手泛化）" if val_split_mode == "singer" else "（曲目级留出）"))
+     dataset._train_ids = train_ids
+     dataset._val_ids = val_ids
++    # 2026-12-19 实验 0：ref_mel 回退（目标自身作音色参考）统计；严格模式可硬失败。
++    # 部署路径不做训练/验证切分，无需审计；审计结果挂 dataset 供 04 落盘 JSON。
++    dcfg = getattr(cfg, "data", None)
++    do_ref_audit = not deploy and (
++        bool(getattr(dcfg, "audit_ref_fallback", True)) or
++        bool(getattr(dcfg, "forbid_ref_fallback", False)))
++    if do_ref_audit:
++        from svs.train.audit import audit_ref_fallback, print_ref_fallback_audit
++        try:
++            dataset._ref_fallback_audit = audit_ref_fallback(
++                dataset, train_ids, val_ids,
++                forbid=bool(getattr(dcfg, "forbid_ref_fallback", False)))
++            print_ref_fallback_audit(dataset._ref_fallback_audit)
++        except RuntimeError:
++            raise
++        except Exception as exc:      # 审计失败不得阻断训练（严格模式除外）
++            print(f"[audit][WARN] ref fallback 审计跳过: {exc}")
+     train_dataset = Subset(dataset, train_ids) if val_ids else dataset
+     collate_fn = _CfgCollate(cfg)
+     drop_last = len(train_dataset) >= cfg.train.batch_size
+diff --git a/scripts/smoke_test.py b/scripts/smoke_test.py
+index 9e224a2..2793d11 100644
+--- a/scripts/smoke_test.py
++++ b/scripts/smoke_test.py
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env python3
+ """CPU smoke：在极小配置下跑通所有模块的前后向、训练步、声码器与分块推理。
+ 
+-当前 127 项（历史快照：58 项 = 原 56 项 + 2 条 VAE-SiFiGAN 迁移回归；
+-84→90→97→98→100→101→102→103→104→105→106→107→108→109→110→111→112→113→114→121→123→124→125→127 逐步增至）。运行结束时按实际执行数
++当前 135 项（历史快照：58 项 = 原 56 项 + 2 条 VAE-SiFiGAN 迁移回归；
++84→90→97→98→100→101→102→103→104→105→106→107→108→109→110→111→112→113→114→121→123→124→125→127→135 逐步增至；2026-12-19 实验 0 新增 8 项）。运行结束时按实际执行数
+ 动态打印 ``通过数/总数``；权重缺失时 VAE 断言走 SKIP（不计 FAIL）。
+ 
+ 运行： python scripts/smoke_test.py
+@@ -2571,7 +2571,11 @@ def main():
+         # P3-3：04 前 25% 步禁 pred_f0，验证期强制开启
+         src04 = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   "scripts", "04_joint_finetune.py")).read()
+-        assert "step >= total // 4" in src04 and "_force_pred_f0" in src04, "P3-3 缺 pred_f0 warmup"
++        # 2026-12-19 实验 1：硬阈值已改为连续概率课程（绝对步数绑定预算）。
++        assert "sample_condition" in src04 and "curriculum_probs" in src04 \
++            and "_force_pred_f0" in src04, "P3-3 缺连续课程 pred_f0 接线/验证覆盖"
++        assert "step >= total // 4" not in src04.split("def make_step_fn", 1)[1], \
++            "P3-3 仍有旧硬阈值课程（step_fn 内）"
+ 
+         # P3-4：07 source 正则逐条按有效长度截（非整批 max valid）
+         src07 = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+@@ -2889,7 +2893,9 @@ def main():
+             pred_db = dec(content, f0, voicing, spk)["acoustic"]
+             loss, met = acoustic_reconstruction(pred_db, tgt_db, cfg=bcfg, mask=mask)
+             loss.backward(); opt.step()
+-            last = met["mcep_l1"]
++            last = met["mel_l1"]
++            assert "mcep_l1" in met and abs(met["mcep_l1"] - last) < 1e-12, \
++                "mcep_l1 别名必须与 mel_l1 同值（旧脚本读取兼容）"
+         assert last < 0.5, f"G0 过拟合未收敛: norm L1={last:.3f} (>=0.5, P0-1/P0-2 未修复)"
+         return f"norm_L1@150step={last:.4f}"
+ 
+@@ -3136,20 +3142,30 @@ def main():
+         import inspect
+         import importlib
+ 
+-        # --- P2-1：Step3 GT 时长曝光全程 ≥50% ---
+-        from svs.train.losses import schedule_prob
+-        total = 100000
+-        worst = 1.0
+-        for step in range(0, total, 2000):
+-            p_dur = schedule_prob(step, total, 1.0, 0.0)
+-            pred_prob = min(0.45, 1.0 - p_dur)
+-            cnt = sum(1 for s in range(step, step + 500)
+-                      if (s * 37 % 101) / 101.0 < pred_prob)
+-            worst = min(worst, 1 - cnt / 500)
+-        assert worst >= 0.5, f"GT 时长曝光跌破 50%: {worst}"
+-        # 反向：旧实现后半 GT=40%，门必须能抓到
+-        old_late_gt = 0.4
+-        assert old_late_gt < 0.5
++        # --- P2-1（2026-12-19 改写）：Step3 条件课程为连续概率，不再是
++        #     「旧 schedule_prob + 45% pred-dur 上限」保证 GT≥50% 的硬口径。
++        #     课程要覆盖 pred-dur→1（部署条件），故改测端点/单调/相邻步连续。 ---
++        from svs.train.curriculum import curriculum_probs, linear_ramp
++        c_p2 = copy.deepcopy(cfg)
++        c_p2.train.max_steps = 12000
++        p0 = curriculum_probs(c_p2, 0)
++        p_end = curriculum_probs(c_p2, 12000)
++        assert p0["p_pred_f0"] == 0.0 and p0["p_pred_dur"] == 0.0 \
++            and p0["p_score_only"] == 0.0, p0
++        assert abs(p_end["p_pred_f0"] - 1.0) < 1e-9 \
++            and abs(p_end["p_pred_dur"] - 1.0) < 1e-9 \
++            and abs(p_end["p_score_only"] - 0.33) < 1e-9, p_end
++        prev = curriculum_probs(c_p2, 0)
++        for s in range(1, 6000, 100):
++            cur = curriculum_probs(c_p2, s)
++            for k in ("p_pred_f0", "p_pred_dur", "p_score_only"):
++                assert cur[k] >= prev[k] - 1e-12, (s, k, prev[k], cur[k])
++            prev = cur
++        # 反向：若退回 step>=total//4 硬阈值，相邻步会出现 0→1 跳变，本门必失败。
++        assert abs(curriculum_probs(c_p2, 1999)["p_pred_f0"]
++                   - curriculum_probs(c_p2, 2000)["p_pred_f0"]) <= 1.0 / 1500.0 + 1e-9
++        assert linear_ramp(7499, 7500, 1500) == 0.0  # 旧阈值 7500 不是新起点
++        worst = p0["p_gt_dur"]
+ 
+         # --- P2-8：f0_to_semitone(ref) 生效，默认逐位不变 ---
+         from svs.models.modules import f0_to_semitone
+@@ -3170,7 +3186,7 @@ def main():
+         src01 = inspect.getsource(importlib.import_module("01_extract_features").run_cmd_template)
+         assert "subprocess.run" in src01 and "shlex.split" in src01, "命令模板仍走 shell"
+ 
+-        return f"GT曝光≥{worst:.3f}, f0_to_semitone(ref)生效且默认逐位不变, 09同构归因, subprocess命令"
++        return f"课程端点p_pred_f0/p_dur=1, p_score_only=0.33 且单调连续, f0_to_semitone(ref)生效, 09同构归因, subprocess命令"
+ 
+     def t_p1_data_pipeline():
+         """审查 P1-1/2/5/6/7/8 数据/声码器管线的定量回归 + 反向测试。"""
+@@ -3628,6 +3644,22 @@ def main():
+         assert stats["early_stopped"], "恒定 val 应在 patience=2 后早停"
+         assert stats["steps"] <= 4, f"早停步数应很小，实际 {stats['steps']}"
+         assert os.path.exists(os.path.join(tmp, "best.pt")), "best.pt 应被保存"
++        # 2026-12-19 实验 0：stats 时间拆分 / best 与打印同源 / checkpoint 元数据完整。
++        for k in ("pure_train_sec", "eval_sec", "ckpt_sec", "eval_count",
++                  "best_val_metric_key", "best_val_metrics", "last_val_metrics",
++                  "val_metric_key", "val_history"):
++            assert k in stats, f"stats 缺 {k}"
++        assert abs(float(stats["best_val_metric"]) - 1.0) < 1e-12
++        assert stats["val_metric_key"] == stats["best_val_metric_key"] == "val_loss"
++        assert stats["val_history"] and "primary" in stats["val_history"][0]
++        payload = torch.load(os.path.join(tmp, "best.pt"), map_location="cpu",
++                             weights_only=False)
++        ex = payload["extra"]
++        for k in ("val_metrics", "val_metric_key", "best_val_metric", "save_kind",
++                  "val_condition"):
++            assert k in ex, f"best.pt extra 缺 {k}"
++        assert ex["save_kind"] == "best" and ex["val_metric_key"] == "val_loss"
++        assert abs(float(ex["val_metrics"]["val_loss"]) - 1.0) < 1e-12
+         # 反向：patience=0 → 不早停，跑满 max_steps（证明门有分辨力）
+         c2 = copy.deepcopy(c)
+         c2.train.early_stop_patience = 0
+@@ -4270,6 +4302,249 @@ def main():
+             assert ub[0] == (0, 2) and (9, 11) in ub, ub
+         return f"spans={spans}; 缓存命中/编辑局部性/中性恒等/增益纯度/整曲重渲染逐位等价"
+ 
++    def t_curriculum_continuous():
++        """2026-12-19 实验 1：绝对步数连续课程端点/单调/force 覆盖/score-only 语义。"""
++        from svs.train.curriculum import curriculum_probs, sample_condition
++        c = copy.deepcopy(cfg)
++        c.train.max_steps = 12000
++        p0 = curriculum_probs(c, 0)
++        assert (p0["p_pred_f0"], p0["p_pred_dur"], p0["p_score_only"]) == (0.0, 0.0, 0.0)
++        assert abs(curriculum_probs(c, 2000)["p_pred_f0"] - 1.0) < 1e-9
++        assert abs(curriculum_probs(c, 3000)["p_pred_dur"] - 1.0) < 1e-9
++        assert abs(curriculum_probs(c, 4500)["p_score_only"] - 0.33) < 1e-9
++        prev = p0
++        for s in range(1, 6000, 50):
++            cur = curriculum_probs(c, s)
++            for k in ("p_pred_f0", "p_pred_dur", "p_score_only"):
++                assert cur[k] >= prev[k] - 1e-12, (s, k)
++                assert cur[k] - prev[k] < 0.05, (s, k)   # 无硬跳变
++            prev = cur
++        # 验证 force 开关优先（四条件验证用）
++        c.train._force_pred_f0 = False
++        c.train._force_pred_dur = True
++        c.train._force_score_only = True
++        cond = sample_condition(c, 9999)
++        assert cond["use_pred_f0"] is False and cond["use_pred_dur"] is True \
++            and cond["score_only"] is True, cond
++        # 训练时 score_only 抽样为真 → 必须用预测 F0（除非显式 force False）
++        c2 = copy.deepcopy(cfg)
++        c2.train.max_steps = 12000
++        hits = [s for s in range(1500, 6000) if sample_condition(c2, s)["score_only"]]
++        assert hits and all(sample_condition(c2, s)["use_pred_f0"] for s in hits[:30])
++        return f"端点 500/1000/1500 启动→2000/3000/4500 到顶，单调连续，force 优先，score_only→pred_F0"
++
++    def t_joint04_split_metrics():
++        """实验 0：04 训练日志拆分（raw/weighted、条件概率、帧计数）与消融开关。"""
++        import math as _math
++        mod = importlib.import_module("04_joint_finetune")
++        c = copy.deepcopy(cfg)
++        loss, met = mod.make_step_fn()(model, batch, c, 3000)
++        assert torch.isfinite(loss)
++        req = ("mel_l1", "mel_l1_raw", "mel_l1_weighted", "delta1", "delta1_raw",
++               "delta1_weighted", "delta2", "delta2_raw", "delta2_weighted",
++               "short", "short_raw", "short_weighted", "boundary", "boundary_raw",
++               "boundary_weighted", "f0", "f0_raw", "f0_weighted", "voicing",
++               "voicing_raw", "voicing_weighted", "duration", "duration_raw",
++               "duration_weighted", "total", "p_gt_dur", "p_pred_dur",
++               "p_score_only", "p_pred_f0", "valid_frame_count", "voiced_frame_count",
++               "mcep_l1", "acoustic")
++        missing = [k for k in req if k not in met]
++        assert not missing, f"04 日志缺键: {missing}"
++        assert all(_math.isfinite(float(met[k])) for k in req)
++        assert abs(met["delta1_weighted"] - float(c.train.lam_delta) * met["delta1_raw"]) < 1e-6
++        assert abs(met["f0_weighted"] - float(c.train.lam_pitch) * met["f0_raw"]) < 1e-6
++        assert abs(met["mcep_l1"] - met["mel_l1"]) < 1e-12, "mcep_l1 别名须与 mel_l1 同值"
++        assert abs(met["mel_l1_raw"] - met["mel_l1"]) < 1e-12, "mel_l1_raw 须为纯 mel L1"
++        # 消融 A/B/C：delta1 生效系数分别 0 / lam_delta / 0（raw 仍记录）
++        for variant, active in (("a", False), ("b", True), ("c", False)):
++            cx = copy.deepcopy(c)
++            cx.train.loss_variant = variant
++            _, mx = mod.make_step_fn()(model, batch, cx, 3000)
++            expected_coef = float(c.train.lam_delta) if active else 0.0
++            assert abs(mx["delta1_weighted"] - expected_coef * mx["delta1_raw"]) < 1e-6, \
++                (variant, mx["delta1_weighted"], mx["delta1_raw"])
++        return f"30+ 分量齐全；weighted=raw×λ；mcep_l1 别名；A/B/C 消融生效"
++
++    def t_validation_metrics():
++        """实验 0：dB 域 mel/F0/voicing/duration/boundary 指标 + 分组 + 正反例。"""
++        from svs.train.metrics import compute_validation_metrics
++        B, D, T = 2, 4, 16
++        tgt = torch.full((B, D, T), -50.0)
++        pred = tgt + torch.randn(B, D, T) * 0.3
++        vl = torch.full((B,), T, dtype=torch.long)
++        f0_gt = torch.full((B, T), 200.0)
++        f0_pred = f0_gt + 10.0
++        vp, vg = torch.ones(B, T), torch.ones(B, T)
++        dur = torch.full((B, 4), 10.0)
++        phn = torch.ones(B, 4, dtype=torch.long)
++        bt = torch.zeros(B, T)
++        bt[:, 8] = 1.0
++        m = compute_validation_metrics(
++            pred, tgt, vl, f0_pred=f0_pred, f0_gt=f0_gt, voicing_pred=vp,
++            voicing_gt=vg, dur_pred=dur, dur_gt=dur, phn_id=phn,
++            boundary_logits=torch.zeros(B, T), boundary_target=bt, frame_rate=200.0,
++            groups=[{"prefix": "by_source", "ids": torch.tensor([0, 0]),
++                     "labels": {0: "gtsinger"}},
++                    {"prefix": "by_ref", "ids": torch.tensor([0, 1]),
++                     "labels": {0: "external", 1: "fallback"}}],
++            ref_fallback=torch.tensor([0, 1]))
++        keys = ("mel_mae_db", "mel_mae_low_db", "mel_mae_high_db", "lsd_db",
++                "delta_mel_mae_db", "mel_mae_transient_db", "mel_mae_silence_db",
++                "f0_rmse_cents", "f0_corr", "voicing_f1", "unvoiced_fpr",
++                "duration_mae_frames", "duration_mae_ms", "duration_mape_pct",
++                "boundary_f1", "onset_error_frames", "segment_length_sec",
++                "by_source/gtsinger/mel_mae_db", "by_ref/fallback/valid_frame_count",
++                "fallback_ratio")
++        for k in keys:
++            assert k in m and np.isfinite(m[k]), (k, m.get(k))
++        assert abs(m["by_source/gtsinger/mel_mae_db"] - m["mel_mae_db"]) < 1e-9
++        assert abs(m["fallback_ratio"] - 0.5) < 1e-9
++        assert abs(m["by_ref/fallback/valid_frame_count"] - float(T)) < 1e-9
++        perfect = compute_validation_metrics(tgt, tgt, vl, f0_pred=f0_gt, f0_gt=f0_gt,
++                                             voicing_pred=vg, voicing_gt=vg,
++                                             dur_pred=dur, dur_gt=dur, phn_id=phn)
++        assert perfect["mel_mae_db"] < 1e-6 and perfect["lsd_db"] < 1e-6
++        assert perfect["f0_rmse_cents"] < 1e-6 and perfect["duration_mae_frames"] < 1e-6
++        return "dB/Δ/LSD/区域/F0/F1/duration/boundary/分组/fallback 齐全；全等输入误差=0"
++
++    def t_eval_four_conditions():
++        """实验 0：Trainer 四条件验证、主条件绑定、覆盖恢复、val_loss 同源。"""
++        from svs.train.curriculum import EVAL_CONDITIONS
++        from svs.train.trainer import Trainer
++        c = copy.deepcopy(cfg)
++        m = torch.nn.Linear(2, 1)
++        opt = torch.optim.SGD(m.parameters(), lr=0.01)
++        seen = []
++
++        def ef(model_, batch_, cfg_, step_):
++            seen.append((getattr(cfg_.train, "_force_pred_dur", None),
++                         getattr(cfg_.train, "_force_pred_f0", None),
++                         getattr(cfg_.train, "_force_score_only", None),
++                         getattr(cfg_.train, "_eval_mode", None)))
++            return torch.tensor(1.0), {"mse": 1.0}
++
++        tr = Trainer(c, m, opt, tempfile.mkdtemp(prefix="smoke_4cond_"),
++                     device=torch.device("cpu"), eval_loader=[{"x": torch.zeros(1)}],
++                     eval_fn=ef, eval_score_only=True, eval_conditions=EVAL_CONDITIONS,
++                     eval_primary_condition="gt_dur_pred_f0", eval_every=0)
++        out = tr._evaluate(c)
++        assert len(seen) == 4, seen
++        assert set(s[0] for s in seen) == {False, True}
++        assert set(s[1] for s in seen) == {False, True}
++        assert all(s[2] is True and s[3] is True for s in seen), seen
++        assert tr._last_val_metric_key == "gt_dur_pred_f0/loss"
++        assert abs(out["val_loss"] - out["gt_dur_pred_f0/loss"]) < 1e-12
++        cond_losses = {k for k in out if k.count("/") == 1 and k.endswith("/loss")}
++        assert cond_losses == {f"{name}/loss" for name in EVAL_CONDITIONS}, cond_losses
++        assert not getattr(c.train, "_force_score_only", False)
++        assert not getattr(c.train, "_eval_mode", False)
++        return "四条件均评估；主条件=gt_dur_pred_f0/loss；val_loss 同源；force 恢复"
++
++    def t_param_audit():
++        """实验 0：trainable/frozen/LoRA/reinit 审计清单 + optimizer 一致性反向例。"""
++        from svs.train.audit import audit_parameters, print_param_audit, save_param_audit
++        a = audit_parameters(model, cfg=cfg, context="smoke")
++        s = a["summary"]
++        assert s["total_params"] > 0 and s["trainable_params"] > 0
++        assert len(a["trainable"]) == s["trainable_param_tensors"]
++        assert len(a["frozen"]) == s["frozen_param_tensors"]
++        assert s["vocoder_type"] in ("SiFiGANGenerator", "VAESiFiGANWrapper",
++                                     "LegacySVSGenerator")
++        assert any("reinit" in n.lower() or "重初始化" in n for n in a["notes"])
++        p = os.path.join(tempfile.mkdtemp(prefix="smoke_audit_"), "param_audit.json")
++        save_param_audit(p, a)
++        with open(p, encoding="utf-8") as fh:
++            reloaded = json.load(fh)
++        assert reloaded["summary"]["total_params"] == s["total_params"]
++        opt = torch.optim.SGD([torch.nn.Parameter(torch.randn(1))], lr=0.1)
++        bad = audit_parameters(model, cfg=cfg, optimizer=opt, context="mismatch")
++        assert bad["summary"]["optimizer_consistency_ok"] is False
++        assert bad["optimizer"]["leaked_count"] > 0
++        print_param_audit(bad)
++        return f"trainable={s['trainable_params']:,} frozen={s['frozen_params']:,}; 审计 JSON/反向例 OK"
++
++    def t_ref_fallback_audit():
++        """实验 0：train/val × per singer/source 回退比例、分段长度、严格模式。"""
++        from svs.train.audit import audit_ref_fallback, save_ref_fallback_audit
++        synth = SVSDataset(cfg=cfg, synthetic=True, n_items=8)
++        a = audit_ref_fallback(synth, list(range(4)), [4, 5])
++        assert a["synthetic"] and a["overall"]["total"] == 6
++        assert a["overall"]["fallback"] == 0
++        assert a["per_source"]["synthetic"]["train"]["total"] == 4
++        assert "segment_length_sec_mean" in a["train"]
++        fake = type("Fake", (), {
++            "synthetic": False,
++            "items": ([{"feature_path": f"/none{i}.npz", "audio_path": f"/wav/s{i}.wav",
++                        "singer_id": 0, "id": f"a{i}", "valid_len": 2000}
++                       for i in range(1)] +
++                      [{"feature_path": f"/none{i}.npz", "audio_path": f"/wav/s{i}.wav",
++                        "singer_id": 1, "id": f"a{i}", "valid_len": 2000}
++                       for i in (1, 2, 3)]),
++        })()
++        b = audit_ref_fallback(fake, [0, 1], [2, 3])
++        assert b["train"]["fallback"] == 1 and b["val"]["fallback"] == 0, b
++        assert abs(b["per_singer"]["0"]["train"]["fallback_ratio"] - 1.0) < 1e-9
++        fake.items[2]["reference_is_target"] = 1   # 显式标记优先于推断
++        c = audit_ref_fallback(fake, [0, 1], [2, 3])
++        assert c["val"]["fallback"] == 1
++        raised = False
++        try:
++            audit_ref_fallback(fake, [0, 1], [2, 3], forbid=True)
++        except RuntimeError:
++            raised = True
++        assert raised, "forbid_ref_fallback=true 必须硬失败"
++        p = os.path.join(tempfile.mkdtemp(prefix="smoke_fb_"), "ref_fallback_audit.json")
++        save_ref_fallback_audit(p, c)
++        with open(p, encoding="utf-8") as fh:
++            assert json.load(fh)["val"]["fallback"] == 1
++        return "合成非回退/真实单歌手推断回退/显式标记优先/严格模式抛错/JSON 落盘"
++
++    def t_log_consistency():
++        """实验 0：04 末尾 N/A 打印、缺失指标告警、best 与打印同源。"""
++        mod = importlib.import_module("04_joint_finetune")
++        s, v = mod.final_summary({"best_val_metric": None, "history": {},
++                                  "val_metric_key": "gt_dur_pred_f0/loss"})
++        assert s == "N/A" and v is None
++        s, v = mod.final_summary({"best_val_metric": 1.23456,
++                                  "val_metric_key": "gt_dur_pred_f0/loss"})
++        assert v is not None and abs(v - 1.23456) < 1e-9 and "1.2346" in s
++        s, v = mod.final_summary({"history": {"gt_dur_pred_f0/loss": [1.0, 2.0]},
++                                  "val_metric_key": "gt_dur_pred_f0/loss"})
++        assert v is not None and abs(v - 1.5) < 1e-9
++        src = open("scripts/04_joint_finetune.py", encoding="utf-8").read()
++        assert "N/A" in src and "[WARN]" in src and "best_val_metric" in src
++        assert "sum(so)/max(1,len(so))" not in src, "空 history 仍打印 0.0000"
++        return "空指标=N/A；缺失告警；历史回退均值；best 同源；无 0.0000 伪值"
++
++    def t_vocoder_lora_partial_load():
++        """审计修复：已加载 LoRA base 冻结、未加载 base 可训、input_conv 可训。"""
++        import copy as _copy
++        from svs.models.lora import LoRAConv1d
++        from svs.models.vocoder import build_vocoder
++        c = _copy.deepcopy(cfg)
++        c.vocoder.use_lora = True
++        v = build_vocoder(c)
++        own = v.state_dict()
++        lora = next(m for m in v.modules() if isinstance(m, LoRAConv1d))
++        name = next(n for n, m in v.named_modules() if m is lora)
++        sd = {name + ".base.weight_v": torch.ones_like(own[name + ".base.weight_v"])}
++        p = os.path.join(tempfile.gettempdir(), "smoke_partial_lora.pt")
++        torch.save({"generator": sd}, p)
++        rep = v.load_pretrained(p, log=lambda *_: None)
++        params = v.trainable_params(first_layer_reinit=True)
++        ids = {id(x) for x in params}
++        named = dict(v.named_parameters())
++        assert rep["loaded"] == 1, rep
++        assert not named[name + ".base.weight_v"].requires_grad, "已加载 base 必须冻结"
++        unloaded = [n for n, x in named.items() if ".base." in n
++                    and not n.startswith(name + ".")]
++        assert unloaded and all(named[n].requires_grad for n in unloaded), \
++            "未加载的随机 base 必须可训"
++        assert all(id(x) in ids for x in v.parameters() if x.requires_grad)
++        assert v.input_conv.weight_v.requires_grad, "重初始化 input_conv 必须可训"
++        os.remove(p)
++        return f"已加载 base 冻结；未加载 {len(unloaded)} 个 base 可训；input_conv 可训"
++
+     for name, fn in [
+         ("音频入口+解码器", t_audio),
+         ("歌词入口+边界头", t_lyric),
+@@ -4383,6 +4658,14 @@ def main():
+         ("专家轮次:音色原型库/多参考/结构恒等Adapter", t_expert_timbre_modules),
+         ("专家轮次:短时辅助头与损失", t_expert_short_aux),
+         ("专家轮次:15h配置/冻结声码器/48k暂停", t_expert_15h_config),
++        ("2026-12-19:连续条件课程端点/单调/force", t_curriculum_continuous),
++        ("2026-12-19:04损失拆分raw/weighted与消融", t_joint04_split_metrics),
++        ("2026-12-19:dB域验证指标/分组/fallback", t_validation_metrics),
++        ("2026-12-19:四条件验证与主条件绑定", t_eval_four_conditions),
++        ("2026-12-19:参数冻结/LoRA/reinit审计", t_param_audit),
++        ("2026-12-19:ref回退比例/严格模式/分段长度", t_ref_fallback_audit),
++        ("2026-12-19:日志一致性N/A与best同源", t_log_consistency),
++        ("2026-12-19:LoRA部分加载base冻结修复", t_vocoder_lora_partial_load),
+         ("专家第三轮:静态音色编译/分层缓存/SDPA", t_round3_compile_cache),
+         ("专家第三轮:分阶段基准/有效帧预算组批", t_round3_bench_budget),
+         ("静音乐句切分/GTSinger预切分/AP呼吸/变长collate(2026-12-17)", t_phrase_segment_and_breath),
+diff --git a/svs/data/dataset.py b/svs/data/dataset.py
+index 9c113cc..5375d32 100644
+--- a/svs/data/dataset.py
++++ b/svs/data/dataset.py
+@@ -46,6 +46,14 @@ class SVSDataset(Dataset):
+         else:
+             path = self.items[idx]["feature_path"]
+             d = dict(np.load(path, allow_pickle=False))
++            # 2026-12-19 审计：manifest 的 singer_id/track_id/audio_path/id/source 等
++            # 标量元数据只在 npz 中不存在时补入——绝不覆盖 npz 的数组字段（单一真源）。
++            meta = self.items[idx]
++            for k, v in meta.items():
++                if k in d or isinstance(v, np.ndarray):
++                    continue
++                if isinstance(v, (str, int, float, bool)):
++                    d[k] = v
+             item = normalize_phn_dur(d, frame_rate)
+         # 方案§4：训练期时长抖动 + pitch-bend 增广（cfg.data.augment_enabled 默认关闭）。
+         # 放在 normalize 之后：phn_dur 已是 200Hz 帧，增广内部保持总帧数不变。
+@@ -225,4 +233,18 @@ def collate(batch: List[Dict], cfg) -> Dict[str, torch.Tensor]:
+             else:
+                 arr[i] = v
+         out[k] = torch.from_numpy(arr)
++    # 2026-12-19 实验 0：验证分组（source/singer）随 batch 传递，供分面指标使用。
++    # 用 batch 内动态 id 映射，非张量的 labels 保留在 batch dict 中（Trainer 只 .to 张量）。
++    # ref 回退分组复用已有的 reference_is_target [B]，无需新增字段。
++    from svs.train.audit import infer_singer, infer_source
++    def _map_ids(fn):
++        mapping, ids = {}, []
++        for b in batch:
++            name = str(fn(b)) if isinstance(b, dict) else "unknown"
++            if name not in mapping:
++                mapping[name] = len(mapping)
++            ids.append(mapping[name])
++        return torch.tensor(ids, dtype=torch.long), {v: k for k, v in mapping.items()}
++    out["singer_ids"], out["singer_labels"] = _map_ids(infer_singer)
++    out["source_ids"], out["source_labels"] = _map_ids(infer_source)
+     return out
+diff --git a/svs/models/vocoder.py b/svs/models/vocoder.py
+index cfd4770..0714197 100644
+--- a/svs/models/vocoder.py
++++ b/svs/models/vocoder.py
+@@ -517,12 +517,19 @@ class SiFiGANGenerator(_OfficialSiFiGANCore):
+ 
+     # ---- 冻结 / 可训参数 / 分层 LR ----
+     def freeze_lora_base(self):
++        """只冻结**已加载官方权重**的 LoRA base。
++
++        部分加载时未加载的 base 是随机初始化层，必须保持可训；此前无条件冻结
++        全部 base 会把这些随机层永久锁死（2026-12-19 审计 P1）。
++        """
+         from .lora import LoRAConv1d
+-        for m in self.modules():
+-            if isinstance(m, LoRAConv1d):
+-                for p in m.base.parameters():
++        for name, m in self.named_modules():
++            if not isinstance(m, LoRAConv1d):
++                continue
++            for pn, p in m.base.named_parameters():
++                if f"{name}.base.{pn}" in self._loaded_params:
+                     p.requires_grad_(False)
+-        self._base_frozen = True
++                    self._base_frozen = True
+ 
+     def _sync_requires_grad(self, params):
+         keep = {id(p) for p in params}
+@@ -532,20 +539,18 @@ class SiFiGANGenerator(_OfficialSiFiGANCore):
+     def trainable_params(self, first_layer_reinit: bool = True):
+         """预训练微调协议：源网 sn.* 低 LR（由 param_groups 分组）、滤波网 fn.* 正常 LR。
+ 
+-        LoRA base 永远冻结；被重初始化的 input_conv 必须训；其余层均纳入 optimizer，
+-        保证 requires_grad 与 optimizer 参数严格一致（否则梯度会累积并被 clip 计入范数）。
++        已加载官方先验的 LoRA base 冻结；部分加载时未加载的 base（随机初始化）必须
++        可训；被重初始化的 input_conv 必须训；其余层均纳入 optimizer，保证
++        requires_grad 与 optimizer 参数严格一致（否则梯度会累积并被 clip 计入范数）。
+         """
+         if not self._loaded_params:
+             self.unfreeze_all()
+             return list(self.parameters())
+         out = []
+         for n, p in self.named_parameters():
+-            if ".base." in n:
+-                continue
+-            if ".lora_" in n:
+-                out.append(p)
+-                continue
+-            out.append(p)
++            if ".base." in n and n in self._loaded_params:
++                continue          # 已被官方权重填充的 LoRA base 保持冻结
++            out.append(p)         # LoRA A/B、未加载 base、input_conv 与其它层
+         self._sync_requires_grad(out)
+         return out
+ 
+diff --git a/svs/train/audit.py b/svs/train/audit.py
+new file mode 100644
+index 0000000..92d4da2
+--- /dev/null
++++ b/svs/train/audit.py
+@@ -0,0 +1,471 @@
++"""实验 0 审计工具（专家 2026-12-19 评审问题 3/4/ref-fallback）：
++
++1. 参数审计 `audit_parameters`：列出 trainable / frozen / LoRA / reinitialized
++   参数名称与数量，核对 vocoder.frozen / use_lora / first_layer_reinit 的真实行为
++   （VAE-SiFiGAN wrapper 不消费 use_lora、reinit_first_layer 为空操作）。
++2. 参考音色回退审计 `audit_ref_fallback`：统计 train/val/overall 以及 per singer /
++   per source 的 ref_mel 回退目标自身比例，支持 `data.forbid_ref_fallback=true`
++   严格禁止回退（build/04 调用时抛错）。
++"""
++from __future__ import annotations
++
++import json
++import math
++import os
++import re
++
++import numpy as np
++import torch
++
++
++# ---------------------------------------------------------------------------
++# 元数据推断（source / singer）
++# ---------------------------------------------------------------------------
++_SOURCE_TOKENS = (
++    ("gtsinger", "gtsinger_ja"),
++    ("namine", "namine"),
++    ("jacappella", "jacappella"),
++    ("pjs_corpus", "pjs_corpus"),
++    ("pjs", "pjs_corpus"),
++    ("oniku", "oniku"),
++    ("kiritan", "kiritan"),
++    ("jsut", "jsut_song"),
++    ("jvs_music", "jvs_music"),
++    ("jvnv", "jvnv"),
++    ("soulx", "soulx_singer_jp"),
++)
++
++
++def infer_source(item):
++    """从 manifest item 推断数据源名（per source 统计/分组用）。
++
++    优先显式字段 source/corpus/dataset/dataset_name；否则从 audio_path/track_id/
++    feature_path/id 的关键词识别已知语料；再退回 audio_path 的语料父目录名；
++    全部缺失返回 "unknown"（绝不静默伪造具体来源）。
++    """
++    if not isinstance(item, dict):
++        return "unknown"
++    for key in ("source", "corpus", "dataset", "dataset_name"):
++        val = item.get(key)
++        if val not in (None, ""):
++            return str(val)
++    text = " ".join(str(item.get(k, "") or "") for k in
++                    ("audio_path", "track_id", "feature_path", "id")).lower()
++    for token, name in _SOURCE_TOKENS:
++        if token in text:
++            return name
++    ap = str(item.get("audio_path") or "").replace("\\", "/")
++    parts = [p for p in ap.split("/") if p]
++    # 取 .../GTSinger/Japanese/xxx 这类语料目录：audio_path 上一级目录名通常太细，
++    # 从根往下找已知目录 token；找不到就用首个非盘符目录名或 unknown。
++    for p in parts:
++        low = p.lower()
++        for token, name in _SOURCE_TOKENS:
++            if token in low:
++                return name
++    if item.get("bucket") and not ap and not item.get("track_id"):
++        return "synthetic"
++    return "unknown"
++
++
++def infer_singer(item):
++    """从 manifest/npz item 推断歌手标签（字符串）。"""
++    if not isinstance(item, dict):
++        return "unknown"
++    for key in ("singer_name", "singer", "artist", "singer_id"):
++        val = item.get(key)
++        if val not in (None, ""):
++            return str(val)
++    spk = item.get("spk_id")
++    if spk is not None:
++        try:
++            return str(int(np.asarray(spk).reshape(-1)[0]))
++        except (TypeError, ValueError):
++            pass
++    tid = str(item.get("track_id") or "")
++    if "|" in tid:
++        return tid.split("|", 1)[0]
++    return "unknown"
++
++
++def _safe_json_label(label):
++    return re.sub(r"[^0-9A-Za-z_.-]+", "_", str(label)) or "unknown"
++
++
++def _read_number(item, keys, frame_rate=200.0):
++    """从 item 读首个标量数值；valid_len 缺失时返回 None。"""
++    if not isinstance(item, dict):
++        return None
++    for k in keys:
++        if k not in item:
++            continue
++        try:
++            v = float(np.asarray(item[k]).reshape(-1)[0])
++            if math.isfinite(v):
++                return v
++        except (TypeError, ValueError, IndexError):
++            continue
++    return None
++
++
++# ---------------------------------------------------------------------------
++# 参数审计
++# ---------------------------------------------------------------------------
++def _tensor_names(entries):
++    return [{"name": n, "numel": int(p.numel()),
++             "shape": list(p.shape), "dtype": str(p.dtype),
++             "requires_grad": bool(p.requires_grad),
++             "module": n.rsplit(".", 1)[0] if "." in n else ""}
++            for n, p in entries]
++
++
++def audit_parameters(model, cfg=None, optimizer=None, context="",
++                     reinitialized_names=None):
++    """生成参数/冻结/LoRA/reinit 审计字典（可直接 json.dump）。
++
++    参数:
++      model: SVSSystem（含 named_parameters）
++      cfg:   配置对象（读 vocoder.frozen/use_lora/first_layer_reinit）
++      optimizer: 可选；传入时核对 trainable 参数与 optimizer 参数集合一致性
++      reinitialized_names: 可选；调用方实际执行重初始化后的参数名列表
++    """
++    named = list(model.named_parameters())
++    trainable = [(n, p) for n, p in named if p.requires_grad]
++    frozen = [(n, p) for n, p in named if not p.requires_grad]
++    lora = [(n, p) for n, p in named
++            if ".lora_" in n or n.startswith("lora_") or ".lora_a" in n or ".lora_b" in n]
++    lora_trainable = [(n, p) for n, p in lora if p.requires_grad]
++    voc = getattr(model, "vocoder", None)
++    loaded_names = set(getattr(voc, "_loaded_params", None) or set()) if voc is not None else set()
++    # 已加载官方权重的 LoRA base 必须冻结；部分加载时未加载的 base 按设计保持可训
++    # （否则随机初始化的 base 被永久冻结）。只有「已加载却仍可训」才算泄漏。
++    lora_base_leaked = [
++        (n, p) for n, p in named
++        if ".base." in n and p.requires_grad
++        and (not loaded_names or n in loaded_names)
++    ]
++    vcfg = getattr(cfg, "vocoder", None) if cfg is not None else None
++    voc_type = type(voc).__name__ if voc is not None else None
++    is_vae_wrapper = bool(voc is not None and (
++        voc_type == "VAESiFiGANWrapper"
++        or (hasattr(voc, "core") and not hasattr(voc, "lora_injected"))))
++    voc_cfg_frozen = bool(getattr(vcfg, "frozen", False)) if vcfg is not None else None
++    voc_cfg_use_lora = bool(getattr(vcfg, "use_lora", False)) if vcfg is not None else None
++    voc_cfg_reinit = bool(getattr(vcfg, "first_layer_reinit", False)) if vcfg is not None else None
++    voc_named = [(f"vocoder.{n}", p) for n, p in voc.named_parameters()] if voc is not None else []
++    voc_trainable = [(n, p) for n, p in voc_named if p.requires_grad]
++    voc_frozen = [(n, p) for n, p in voc_named if not p.requires_grad]
++    lora_injected = int(getattr(voc, "lora_injected", 0) or 0) if voc is not None else 0
++    voc_lora_effective = bool(
++        voc is not None and not is_vae_wrapper
++        and bool(getattr(voc, "use_lora", False)) and lora_injected > 0)
++    voc_trainable_lora = [(n, p) for n, p in lora_trainable if n.startswith("vocoder.")]
++
++    # 重初始化：默认 04 只是冻结预训练声码器，不调用 reinit_first_layer。
++    if reinitialized_names is None:
++        reinitialized_names = []
++    reinit_effective = bool(reinitialized_names)
++    if is_vae_wrapper and voc_cfg_reinit:
++        reinit_note = ("VAESiFiGANWrapper.reinit_first_layer 为空操作（VAD 输入域与预训练"
++                       "一致，跳过）；未重初始化任何参数")
++    elif voc_cfg_reinit and not reinit_effective:
++        reinit_note = ("first_layer_reinit=true 仅 07 微调路径在加载外部预训练后生效；"
++                       "当前上下文未调用 reinit_first_layer（实际重初始化 0 参数），"
++                       "不会在冻结前随机重置已训练层")
++    elif reinit_effective:
++        reinit_note = f"实际重初始化 {len(reinitialized_names)} 个参数"
++    else:
++        reinit_note = "first_layer_reinit=false，未重初始化"
++
++    warnings = []
++    if is_vae_wrapper and voc_cfg_use_lora:
++        warnings.append(
++            "vocoder.use_lora=true 但当前是 VAESiFiGANWrapper：wrapper 不消费 LoRA"
++            "（未注入任何 LoRA 参数，lora_injected=0）；use_lora 仅对旧 sifigan 后端生效")
++    if voc_cfg_use_lora and voc_cfg_frozen and voc is not None:
++        if voc_lora_effective and len(voc_trainable_lora) == 0:
++            warnings.append(
++                f"vocoder.use_lora=true 且冻结 cfg.frozen=true：已注入 {lora_injected} 层 LoRA，"
++                "但 LoRA 参数也被冻结（可训 LoRA=0）")
++    if voc_cfg_frozen and len(voc_trainable) > 0:
++        warnings.append(
++            f"vocoder.frozen=true 但 vocoder 仍有 {len(voc_trainable)} 个可训参数张量"
++            f"（{sum(int(p.numel()) for _, p in voc_trainable)} 元素）")
++    if lora_base_leaked:
++        warnings.append(f"LoRA 包装的 base 参数仍有 {len(lora_base_leaked)} 个 requires_grad=True")
++    if lora and not voc_lora_effective and not is_vae_wrapper:
++        # 非 vocoder 的 LoRA 也算合法（未来扩展），此处仅作提示不视为错误
++        pass
++
++    opt_info = None
++    if optimizer is not None:
++        trainable_ids = {id(p) for _, p in trainable}
++        opt_ids = {id(p) for g in optimizer.param_groups for p in g["params"]}
++        leaked = [(n, p) for n, p in trainable if id(p) not in opt_ids]
++        dead = [(n, p) for n, p in named if id(p) in opt_ids and not p.requires_grad]
++        opt_info = {
++            "optimizer_param_tensors": len(opt_ids),
++            "trainable_param_tensors": len(trainable),
++            "leaked_trainable_not_in_optimizer": _tensor_names(leaked)[:50],
++            "leaked_count": len(leaked),
++            "dead_in_optimizer_not_trainable": _tensor_names(dead)[:50],
++            "dead_count": len(dead),
++        }
++        if leaked or dead:
++            warnings.append(
++                f"可训参数与 optimizer 不一致：leaked={len(leaked)} dead={len(dead)}")
++
++    summary = {
++        "total_param_tensors": len(named),
++        "total_params": int(sum(int(p.numel()) for _, p in named)),
++        "trainable_param_tensors": len(trainable),
++        "trainable_params": int(sum(int(p.numel()) for _, p in trainable)),
++        "frozen_param_tensors": len(frozen),
++        "frozen_params": int(sum(int(p.numel()) for _, p in frozen)),
++        "lora_param_tensors": len(lora),
++        "lora_params": int(sum(int(p.numel()) for _, p in lora)),
++        "lora_trainable_tensors": len(lora_trainable),
++        "lora_trainable_params": int(sum(int(p.numel()) for _, p in lora_trainable)),
++        "reinitialized_param_tensors": len(reinitialized_names),
++        "reinitialized_params": 0,
++        "vocoder_type": voc_type,
++        "vocoder_frozen_cfg": voc_cfg_frozen,
++        "vocoder_use_lora_cfg": voc_cfg_use_lora,
++        "vocoder_first_layer_reinit_cfg": voc_cfg_reinit,
++        "vocoder_is_vae_wrapper": is_vae_wrapper,
++        "vocoder_lora_injected": lora_injected,
++        "vocoder_lora_effective": voc_lora_effective,
++        "vocoder_trainable_tensors": len(voc_trainable),
++        "vocoder_trainable_params": int(sum(int(p.numel()) for _, p in voc_trainable)),
++        "vocoder_trainable_lora_tensors": len(voc_trainable_lora),
++        "reinit_effective": reinit_effective,
++        "reinit_note": reinit_note,
++        "warnings": warnings,
++    }
++    if optimizer is not None:
++        summary["optimizer_consistency_ok"] = bool(
++            opt_info and opt_info["leaked_count"] == 0 and opt_info["dead_count"] == 0)
++    return {
++        "context": str(context),
++        "summary": summary,
++        "trainable": _tensor_names(trainable),
++        "frozen": _tensor_names(frozen),
++        "lora": _tensor_names(lora),
++        "reinitialized": list(reinitialized_names),
++        "vocoder_trainable": _tensor_names(voc_trainable),
++        "vocoder_frozen": _tensor_names(voc_frozen),
++        "optimizer": opt_info,
++        "notes": [reinit_note] + warnings,
++    }
++
++
++def print_param_audit(audit):
++    s = audit["summary"]
++    print(f"[audit:params{':' + audit['context'] if audit.get('context') else ''}] "
++          f"total={s['total_param_tensors']} tensors/{s['total_params']:,} params | "
++          f"trainable={s['trainable_param_tensors']}/{s['trainable_params']:,} | "
++          f"frozen={s['frozen_param_tensors']}/{s['frozen_params']:,} | "
++          f"lora={s['lora_param_tensors']}/{s['lora_params']:,} "
++          f"(trainable {s['lora_trainable_tensors']}/{s['lora_trainable_params']:,}) | "
++          f"reinit={s['reinitialized_param_tensors']} effective={s['reinit_effective']}")
++    print(f"[audit:vocoder] type={s['vocoder_type']} frozen_cfg={s['vocoder_frozen_cfg']} "
++          f"use_lora_cfg={s['vocoder_use_lora_cfg']} lora_injected={s['vocoder_lora_injected']} "
++          f"lora_effective={s['vocoder_lora_effective']} "
++          f"voc_trainable={s['vocoder_trainable_tensors']}/{s['vocoder_trainable_params']:,} "
++          f"reinit_cfg={s['vocoder_first_layer_reinit_cfg']}")
++    print(f"[audit:reinit] {s['reinit_note']}")
++    for w in s.get("warnings", []):
++        print(f"[audit:params][WARN] {w}")
++
++
++def save_param_audit(path, audit):
++    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
++    with open(path, "w", encoding="utf-8") as fh:
++        json.dump(audit, fh, ensure_ascii=False, indent=2)
++    return path
++
++
++# ---------------------------------------------------------------------------
++# ref_mel 回退审计
++# ---------------------------------------------------------------------------
++def _read_reference_flag(item, synthetic=False):
++    """返回 (is_fallback|None, method)。None 表示未知。"""
++    if not isinstance(item, dict):
++        return None, "missing"
++    if "reference_is_target" in item:
++        try:
++            val = int(np.asarray(item["reference_is_target"]).reshape(-1)[0])
++            return bool(val), "manifest_field"
++        except (TypeError, ValueError, IndexError):
++            pass
++    if synthetic:
++        return None, "synthetic_unknown"
++    fp = item.get("feature_path")
++    if fp and os.path.isfile(fp):
++        try:
++            with np.load(fp, allow_pickle=False) as z:
++                if "reference_is_target" in getattr(z, "files", []):
++                    val = int(np.asarray(z["reference_is_target"]).reshape(-1)[0])
++                    return bool(val), "npz_field"
++        except Exception:
++            pass
++    return None, "missing"
++
++
++def _split_bucket(records):
++    n = len(records)
++    fb = sum(1 for r in records if r["fallback"])
++    missing = sum(1 for r in records if r["method"] == "missing")
++    unknown = sum(1 for r in records if r["method"] in ("synthetic_unknown", "missing"))
++    inferred = sum(1 for r in records if r["method"] == "inferred_pool")
++    methods = {}
++    for r in records:
++        methods[r["method"]] = methods.get(r["method"], 0) + 1
++    secs = [r["seg_sec"] for r in records if r["seg_sec"] is not None]
++    vlens = [r["valid_len"] for r in records if r["valid_len"] is not None]
++    return {
++        "total": n,
++        "fallback": fb,
++        "fallback_ratio": (fb / n) if n else 0.0,
++        "missing_flag": missing,
++        "unknown": unknown,
++        "inferred": inferred,
++        "methods": methods,
++        # 分 source/singer 分段长度（需求：fallback ratio + segment length）。
++        "segment_length_sec_mean": float(np.mean(secs)) if secs else 0.0,
++        "segment_length_sec_median": float(np.median(secs)) if secs else 0.0,
++        "valid_len_mean": float(np.mean(vlens)) if vlens else 0.0,
++    }
++
++
++def audit_ref_fallback(dataset, train_ids=None, val_ids=None, forbid=False):
++    """统计 ref_mel 回退目标自身的比例（overall/train/val × per singer/source）。
++
++    - 数据项优先读 manifest/npz 的 `reference_is_target` 字段（01 落盘）；
++    - 字段缺失时若为真实数据，按 01 的规则推断：同 singer 无其它 audio_path
++      则视为回退（method="inferred_pool"），并计入 inferred/missing；
++    - 合成数据无此字段按非回退处理（method="synthetic_unknown"）。
++    - forbid=True 且 train/val 任何回退 > 0 时抛 RuntimeError。
++    """
++    items = list(getattr(dataset, "items", []) or [])
++    n = len(items)
++    if train_ids is None and val_ids is None:
++        train_ids, val_ids = list(range(n)), []
++    train_ids = list(train_ids or [])
++    val_ids = list(val_ids or [])
++    is_synth = bool(getattr(dataset, "synthetic", False))
++
++    # 同歌手池（推断缺失标记用）：singer_label -> set(曲目/音频 key)
++    singer_pool = {}
++    for idx, it in enumerate(items):
++        if not isinstance(it, dict):
++            continue
++        sl = infer_singer(it)
++        key = str(it.get("audio_path") or it.get("track_id") or it.get("id") or idx)
++        singer_pool.setdefault(sl, set()).add(key)
++
++    recs = []
++    for idx, it in enumerate(items):
++        # 真实数据可能是特征 dict（含 feature_path? 合成 items 是特征数组 dict）
++        manifest_like = it if isinstance(it, dict) else {}
++        if is_synth and "feature_path" not in manifest_like and "singer_id" not in manifest_like:
++            # 合成特征 dict 没有 manifest 元数据：按 synthetic 处理
++            singer_label = infer_singer({**manifest_like, **({"spk_id": manifest_like.get("spk_id")}
++                                                             if "spk_id" in manifest_like else {})})
++            source_label = "synthetic"
++        else:
++            singer_label = infer_singer(manifest_like)
++            source_label = infer_source(manifest_like)
++        flag, method = _read_reference_flag(manifest_like, synthetic=is_synth)
++        if flag is None and not is_synth:
++            # 01 规则推断：同 singer 没有其它音频 → 回退自身
++            pool = singer_pool.get(singer_label, set())
++            flag = len(pool) <= 1
++            method = "inferred_pool"
++        if flag is None:
++            flag = False
++        vlen = _read_number(manifest_like, ("valid_len",))
++        hours = _read_number(manifest_like, ("seg_duration_hours", "duration_hours"))
++        seg_sec = (hours * 3600.0 if hours is not None else
++                   (vlen / 200.0 if vlen is not None else None))
++        recs.append({"idx": idx, "fallback": bool(flag), "method": method,
++                     "singer": singer_label, "source": source_label,
++                     "valid_len": vlen, "seg_sec": seg_sec})
++
++    rec_by_idx = {r["idx"]: r for r in recs}
++    train_recs = [rec_by_idx[i] for i in train_ids if i in rec_by_idx]
++    val_recs = [rec_by_idx[i] for i in val_ids if i in rec_by_idx]
++    all_sel = train_recs + val_recs
++
++    def _per(key_name):
++        out = {}
++        labels = sorted({r[key_name] for r in all_sel})
++        for lab in labels:
++            tr = [r for r in train_recs if r[key_name] == lab]
++            va = [r for r in val_recs if r[key_name] == lab]
++            both = tr + va
++            out[lab] = {
++                "train": _split_bucket(tr),
++                "val": _split_bucket(va),
++                "overall": _split_bucket(both),
++            }
++        return out
++
++    audit = {
++        "synthetic": is_synth,
++        "forbid_ref_fallback": bool(forbid),
++        "overall": _split_bucket(all_sel),
++        "train": _split_bucket(train_recs),
++        "val": _split_bucket(val_recs),
++        "per_singer": _per("singer"),
++        "per_source": _per("source"),
++        "selected_index_coverage": {
++            "dataset_items": n,
++            "train_selected": len(train_recs),
++            "val_selected": len(val_recs),
++            "unselected": max(0, n - len(all_sel)),
++        },
++    }
++    violations = []
++    for split in ("train", "val"):
++        for r in ([rec_by_idx[i] for i in (train_ids if split == "train" else val_ids)
++                   if i in rec_by_idx]):
++            if r["fallback"]:
++                violations.append({"split": split, "idx": r["idx"],
++                                   "singer": r["singer"], "source": r["source"],
++                                   "method": r["method"]})
++    audit["violations_preview"] = violations[:20]
++    audit["violation_count"] = len(violations)
++    if forbid and violations:
++        raise RuntimeError(
++            "[ref_fallback][FATAL] data.forbid_ref_fallback=true 但存在 "
++            f"{len(violations)} 条 ref_mel 回退目标自身（train={audit['train']['fallback']}, "
++            f"val={audit['val']['fallback']}）；示例: {violations[:3]}。"
++            "请为缺失歌手补充同人异句参考或过滤这些样本。")
++    return audit
++
++
++def print_ref_fallback_audit(audit):
++    def fmt(b):
++        return (f"{b['fallback']}/{b['total']} ({b['fallback_ratio'] * 100:.2f}%)"
++                f"[missing={b['missing_flag']}, inferred={b['inferred']}]")
++    print(f"[audit:ref_fallback] overall={fmt(audit['overall'])} | "
++          f"train={fmt(audit['train'])} | val={fmt(audit['val'])}")
++    for split in ("train", "val"):
++        bad = {k: v[split]["fallback_ratio"] for k, v in audit["per_source"].items()
++               if v[split]["total"] > 0}
++        if bad:
++            print("[audit:ref_fallback] per_source "
++                  f"{split}: " + ", ".join(f"{k}={r * 100:.1f}%" for k, r in sorted(bad.items())))
++    bad_s = {k: v["overall"]["fallback_ratio"] for k, v in audit["per_singer"].items()
++             if v["overall"]["total"] > 0}
++    if bad_s:
++        print("[audit:ref_fallback] per_singer overall: " +
++              ", ".join(f"{k}={r * 100:.1f}%" for k, r in sorted(bad_s.items())[:30]))
++
++
++def save_ref_fallback_audit(path, audit):
++    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
++    with open(path, "w", encoding="utf-8") as fh:
++        json.dump(audit, fh, ensure_ascii=False, indent=2)
++    return path
+diff --git a/svs/train/curriculum.py b/svs/train/curriculum.py
+new file mode 100644
+index 0000000..3ef8e05
+--- /dev/null
++++ b/svs/train/curriculum.py
+@@ -0,0 +1,123 @@
++"""Step3 条件课程：连续概率调度 + 确定性条件抽样（专家 2026-12-19 建议）。
++
++设计目标（回答 docs/answer-20261219.md 问题 3 / 实验 1）：
++- 不再使用 `step >= total // 4` 这类硬阈值，避免条件分布在第 7500 步瞬间跳变；
++- 课程按**绝对步数**绑定预计训练预算（500 / 1000 / 1500 附近启动），
++  即使总预算被早停/短跑截断也更早进入部署同构条件；
++- 三个条件独立连续抽样：
++    p_pred_f0    0 -> 1.0   （默认 500 起，ramp 1500 -> 2000 到 1.0）
++    p_pred_dur   0 -> 1.0   （默认 1000 起，ramp 2000 -> 3000 到 1.0）
++    p_score_only 0 -> 0.33  （默认 1500 起，ramp 3000 -> 4500 到 0.33）
++  旧配置 `gt_f0_start/end`、`gt_phn_start/end` 仅在没有新键时作为回退；
++- 训练日志中的 p_gt_dur / p_pred_dur / p_score_only / p_pred_f0 是**调度概率**
++  （期望曝光比例），实际每步是否采用由确定性哈希抽样决定（可复现、互不相干）；
++- 验证期由 Trainer 通过 `_force_pred_f0` / `_force_pred_dur` / `_force_score_only`
++  显式覆盖，不依赖随机抽样，且验证四种条件组合见 `EVAL_CONDITIONS`。
++"""
++from __future__ import annotations
++
++from .losses import schedule_prob
++
++# 验证四条件组合（回答 §实验 0：train/val 四种条件组合）：
++# key -> 两个强制覆盖开关；score_only 由 Trainer.eval_score_only 统一强制为 True
++# （验证不接音频入口/GRL 分支，只比较条件替换）。
++EVAL_CONDITIONS = {
++    "gt_dur_gt_f0": {"_force_pred_dur": False, "_force_pred_f0": False},
++    "gt_dur_pred_f0": {"_force_pred_dur": False, "_force_pred_f0": True},
++    "pred_dur_gt_f0": {"_force_pred_dur": True, "_force_pred_f0": False},
++    "pred_dur_pred_f0": {"_force_pred_dur": True, "_force_pred_f0": True},
++}
++
++
++def linear_ramp(step, start, ramp):
++    """step <= start 返回 0；[start, start+ramp] 线性升到 1；之后保持 1。"""
++    step = float(step)
++    start = float(start)
++    ramp = float(ramp)
++    if step <= start:
++        return 0.0
++    if ramp <= 0:
++        return 1.0
++    return max(0.0, min(1.0, (step - start) / ramp))
++
++
++def _hash01(step, salt):
++    """确定性 [0,1) 伪随机（整数哈希；不同 salt 为互不相干的抽样流）。"""
++    x = (int(step) * 0x9E3779B1 + int(salt) * 0x85EBCA6B) & 0xFFFFFFFF
++    x ^= x >> 15
++    x = (x * 0x2C1B3C6D) & 0xFFFFFFFF
++    x ^= x >> 12
++    x = (x * 0x297A2D39) & 0xFFFFFFFF
++    x ^= x >> 15
++    return x / 4294967296.0
++
++
++def curriculum_probs(cfg, step):
++    """返回当前步的条件调度概率（期望曝光比例）。"""
++    tr = cfg.train
++    total = max(1, int(getattr(tr, "max_steps", 1) or 1))
++    # ---- predicted F0：优先新连续课程键；旧配置回退 gt_f0_start/end ----
++    if hasattr(tr, "curriculum_pred_f0_start"):
++        p_pred_f0 = linear_ramp(
++            step, float(getattr(tr, "curriculum_pred_f0_start", 500)),
++            float(getattr(tr, "curriculum_pred_f0_ramp", 1500)))
++    else:
++        p_gt = schedule_prob(step, total, float(getattr(tr, "gt_f0_start", 1.0)),
++                             float(getattr(tr, "gt_f0_end", 0.0)))
++        p_pred_f0 = 1.0 - p_gt
++    # ---- predicted duration ----
++    if hasattr(tr, "curriculum_pred_dur_start"):
++        p_pred_dur = linear_ramp(
++            step, float(getattr(tr, "curriculum_pred_dur_start", 1000)),
++            float(getattr(tr, "curriculum_pred_dur_ramp", 2000)))
++    else:
++        p_gt = schedule_prob(step, total, float(getattr(tr, "gt_phn_start", 1.0)),
++                             float(getattr(tr, "gt_phn_end", 0.0)))
++        p_pred_dur = 1.0 - p_gt
++    # ---- score-only（仅乐谱输入；0 -> curriculum_score_only_max）----
++    so_max = float(getattr(tr, "curriculum_score_only_max", 0.33))
++    p_score_only = so_max * linear_ramp(
++        step, float(getattr(tr, "curriculum_score_only_start", 1500)),
++        float(getattr(tr, "curriculum_score_only_ramp", 3000)))
++    p_pred_f0 = max(0.0, min(1.0, p_pred_f0))
++    p_pred_dur = max(0.0, min(1.0, p_pred_dur))
++    p_score_only = max(0.0, min(1.0, p_score_only))
++    return {
++        "p_pred_f0": p_pred_f0,
++        "p_gt_f0": 1.0 - p_pred_f0,
++        "p_pred_dur": p_pred_dur,
++        "p_gt_dur": 1.0 - p_pred_dur,
++        "p_score_only": p_score_only,
++    }
++
++
++def sample_condition(cfg, step):
++    """按连续概率抽样训练步条件；验证期强制开关优先。
++
++    返回 dict：use_pred_f0 / use_pred_dur / score_only + probs（调度概率）。
++    """
++    probs = curriculum_probs(cfg, step)
++    tr = cfg.train
++    force_pf = getattr(tr, "_force_pred_f0", None)
++    force_pd = getattr(tr, "_force_pred_dur", None)
++    force_so = bool(getattr(tr, "_force_score_only", False))
++    if force_pf is not None:
++        use_pred_f0 = bool(force_pf)
++    else:
++        use_pred_f0 = _hash01(step, 1) < probs["p_pred_f0"]
++    if force_pd is not None:
++        use_pred_dur = bool(force_pd)
++    else:
++        use_pred_dur = _hash01(step, 2) < probs["p_pred_dur"]
++    score_only = force_so or (_hash01(step, 3) < probs["p_score_only"])
++    # score-only 语义：模型输入只有乐谱条件 -> F0/voicing 必须用预测头
++    # （与旧 Step3 `if score_only or use_pred_f0` 一致；除非验证显式 force False，
++    # 但四种验证条件里 gt_f0 条件本身 _force_score_only 由 Trainer 强制，见 step_fn）。
++    if force_pf is None and score_only:
++        use_pred_f0 = True
++    return {
++        "use_pred_f0": bool(use_pred_f0),
++        "use_pred_dur": bool(use_pred_dur),
++        "score_only": bool(score_only),
++        "probs": probs,
++    }
+diff --git a/svs/train/losses.py b/svs/train/losses.py
+index ff992b2..1dfe5ac 100644
+--- a/svs/train/losses.py
++++ b/svs/train/losses.py
+@@ -109,7 +109,10 @@ def acoustic_reconstruction(
+     mcep_loss = masked_mean(err_m, mask)
+     if logvar is None:
+         loss = mcep_loss + lam_bap * bap_loss
+-        return loss, {"mcep_l1": mcep_loss.item(), "bap_l1": bap_loss.item()}
++        # 命名对齐（2026-12-19 评审§5）：mel 域 bap_dim=0 时实际是 80 维 log-mel L1，
++        # 主键改名 mel_l1；保留 mcep_l1 别名仅供旧脚本/旧日志读取兼容。
++        return loss, {"mel_l1": mcep_loss.item(), "mcep_l1": mcep_loss.item(),
++                      "bap_l1": bap_loss.item()}
+     # 【休眠分支：model.use_uncertainty 默认 false，此时 logvar 恒为 None】
+     # 启用前必须先修正以下已知问题，当前不参与任何默认训练：
+     # 1) err 覆盖全部 feat_dim 维，bap 已在 lam_bap*bap_loss 中计过一次 -> 双计；
+@@ -121,7 +124,8 @@ def acoustic_reconstruction(
+     loss = masked_mean(torch.exp(-logvar) * err + lam_unc * logvar, mask) \
+         + lam_bap * bap_loss
+     return loss, {
+-        "mcep_l1": mcep_loss.item(), "bap_l1": bap_loss.item(),
++        "mel_l1": mcep_loss.item(), "mcep_l1": mcep_loss.item(),
++        "bap_l1": bap_loss.item(),
+         "unc_spread": logvar.detach().mean().item(),
+     }
+ 
+@@ -291,3 +295,49 @@ def schedule_prob(step, total, start, end):
+         return start
+     t = min(1.0, max(0.0, step / max(1, total)))
+     return start + (end - start) * t
++
++
++def resolve_aux_lambdas(cfg):
++    """拆分 λ_f0 -> λ_pitch / λ_voicing / λ_duration（2026-12-19 评审问题 1）。
++
++    兼容旧配置：若未显式给出新键，从旧 `lam_f0` 推导等效默认值：
++      λ_pitch = λ_f0，λ_voicing = λ_f0，λ_duration = 0.1 * λ_f0
++    （默认 lam_f0=0.5 时等价于 0.5 / 0.5 / 0.05）。cfg 可为 cfg 或 cfg.train。
++    """
++    tr = cfg.train if hasattr(cfg, "train") else cfg
++    lam_f0 = float(getattr(tr, "lam_f0", 0.5))
++    return {
++        "pitch": float(getattr(tr, "lam_pitch", lam_f0)),
++        "voicing": float(getattr(tr, "lam_voicing", lam_f0)),
++        "duration": float(getattr(tr, "lam_duration", 0.1 * lam_f0)),
++    }
++
++
++def resolve_mel_loss_weights(cfg):
++    """损失消融开关（2026-12-19 评审实验 3）。
++
++    loss_variant:
++      - "a"/"l1"/"l1_only"   : A 纯 L1
++      - "b"/"l1_delta"       : B L1 + Δ1 + Δ2
++      - "c"/"l1_short"       : C L1 + short
++      - "d"/"full"（默认）   : D 当前完整组合
++    返回 {variant, delta1, delta2, short} 的实际生效权重（已乘入开关）。
++    """
++    tr = cfg.train if hasattr(cfg, "train") else cfg
++    variant = str(getattr(tr, "loss_variant", "full") or "full").strip().lower()
++    lam_d1 = float(getattr(tr, "lam_delta", 0.0))
++    lam_d2 = float(getattr(tr, "lam_delta2", 0.0))
++    lam_short = float(getattr(tr, "lam_short", 0.1)) \
++        if bool(getattr(tr, "use_short_loss", False)) else 0.0
++    if variant in ("a", "l1", "l1_only"):
++        lam_d1 = lam_d2 = lam_short = 0.0
++    elif variant in ("b", "l1_delta", "l1+delta", "l1+d"):
++        lam_short = 0.0
++    elif variant in ("c", "l1_short", "l1+short"):
++        lam_d1 = lam_d2 = 0.0
++    elif variant in ("d", "full"):
++        pass
++    else:
++        raise ValueError(
++            f"[loss] 未知 loss_variant={variant!r}（支持 A/l1、B/l1_delta、C/l1_short、D/full）")
++    return {"variant": variant, "delta1": lam_d1, "delta2": lam_d2, "short": lam_short}
+diff --git a/svs/train/metrics.py b/svs/train/metrics.py
+new file mode 100644
+index 0000000..9cb9b05
+--- /dev/null
++++ b/svs/train/metrics.py
+@@ -0,0 +1,347 @@
++"""验证指标（专家 2026-12-19 评审问题 5/8）：dB 域 mel / F0 / voicing / 时长 / 边界。
++
++与训练损失（归一化域 L1，便于优化）互补，本模块全部给出可解释的原始域指标：
++  - 声学重建：原始 dB 域 mel MAE、低/高频分区 MAE、LSD(dB)、Δmel MAE、
++    瞬态（onset/boundary）区域误差、静音区域误差、有声/无声区域误差；
++  - F0 / voicing：voiced-frame F0 RMSE (cents)、F0 correlation、voicing P/R/F1、
++    octave error rate、unvoiced FPR；
++  - duration / boundary：音素 duration MAE（帧/ms）、MAPE(%)、boundary F1、
++    onset 位置误差（边界概率质心 vs 真值边界质心）；
++  - 分组：按 source / singer / reference 是否回退目标自身，输出核心指标分面。
++所有 mask 严格按 valid_len 截断（排除 padding）；空子集返回 0.0（对应计数 key 为 0）。
++"""
++from __future__ import annotations
++
++import math
++import re
++
++import torch
++
++# 分组统计只保留核心指标，避免 validation history 按 source×singer 爆炸。
++DEFAULT_GROUP_KEYS = (
++    "mel_mae_db", "mel_mae_low_db", "mel_mae_high_db", "lsd_db",
++    "delta_mel_mae_db", "mel_mae_transient_db", "mel_mae_silence_db",
++    "f0_rmse_cents", "f0_corr", "voicing_f1", "unvoiced_fpr",
++    "duration_mae_frames", "boundary_f1", "onset_error_frames",
++    "valid_frame_count", "segment_length_sec", "fallback_ratio",
++)
++
++
++def _safe_label(x):
++    s = str(x) if x is not None else "unknown"
++    s = re.sub(r"[^0-9A-Za-z_.-]+", "_", s)
++    return s or "unknown"
++
++
++def _mask_2d(valid_len, B, T, device):
++    if valid_len is None:
++        return torch.ones(B, T, dtype=torch.bool, device=device)
++    vl = torch.as_tensor(valid_len, device=device).reshape(-1).long()
++    if vl.numel() == 1 and B > 1:
++        vl = vl.expand(B)
++    pos = torch.arange(T, device=device).unsqueeze(0)
++    return pos < vl.unsqueeze(1)
++
++
++def _mean_masked(x, mask, eps=1e-8):
++    """x: [B,T] 或 [B,D,T]；mask: [B,T] bool。"""
++    m = mask.to(x.dtype)
++    if x.dim() == 3:
++        m = m.unsqueeze(1)
++        denom = m.sum() * x.shape[1] + eps
++    else:
++        denom = m.sum() + eps
++    if float(mask.sum()) == 0:
++        return 0.0
++    return float((x * m).sum() / denom)
++
++
++def _f0_corr(pred, gt):
++    if pred.numel() < 2:
++        return 0.0
++    p = pred - pred.mean()
++    g = gt - gt.mean()
++    den = torch.sqrt((p * p).sum() * (g * g).sum())
++    if float(den) <= 1e-12:
++        return 0.0
++    return float((p * g).sum() / den)
++
++
++def _core_metrics(
++    pred_db, target_db, mask,
++    f0_pred=None, f0_gt=None, voicing_pred=None, voicing_gt=None,
++    dur_pred=None, dur_gt=None, phn_id=None,
++    boundary_logits=None, boundary_target=None,
++    silence_db_threshold=-70.0, octave_error_cents=600.0,
++    frame_rate=200.0,
++):
++    """单组（无分面）核心指标。输入均假定已切片到同一批/子集。"""
++    B, D, T = pred_db.shape
++    out = {}
++    diff = (pred_db - target_db).abs()                                 # [B,D,T]
++    frame_err = diff.mean(dim=1)                                       # [B,T]
++
++    out["mel_mae_db"] = _mean_masked(diff, mask)
++    split = max(1, D // 2)
++    out["mel_mae_low_db"] = _mean_masked(diff[:, :split], mask)
++    out["mel_mae_high_db"] = _mean_masked(diff[:, split:], mask) if D > split else 0.0
++    # LSD(dB)：逐帧 sqrt(mean_bins((pred-target)^2)) 再对有效帧平均
++    sq = (pred_db - target_db).pow(2).mean(dim=1).clamp_min(0.0).sqrt()  # [B,T]
++    out["lsd_db"] = _mean_masked(sq, mask)
++
++    # Δmel MAE（dB 域一阶时序差分）
++    if T > 1:
++        dp = pred_db[..., 1:] - pred_db[..., :-1]
++        dt = target_db[..., 1:] - target_db[..., :-1]
++        m2 = mask[:, 1:] & mask[:, :-1]
++        out["delta_mel_mae_db"] = _mean_masked((dp - dt).abs().mean(dim=1), m2)
++        flux = (dt.abs().mean(dim=1))                                   # [B,T-1]
++    else:
++        m2 = torch.zeros_like(mask)
++        out["delta_mel_mae_db"] = 0.0
++        flux = torch.zeros(B, 0, device=pred_db.device)
++
++    # 区域划分：有声 / 无声 / 静音 / 瞬态（边界标签；缺省用谱通量 top-decile）
++    if voicing_gt is not None:
++        voiced = mask & (voicing_gt > 0.5)
++    elif f0_gt is not None:
++        voiced = mask & (f0_gt > 0)
++    else:
++        voiced = torch.zeros_like(mask)
++    unvoiced = mask & (~voiced)
++    out["mel_mae_voiced_db"] = _mean_masked(frame_err, voiced)
++    out["mel_mae_unvoiced_db"] = _mean_masked(frame_err, unvoiced)
++
++    target_energy = target_db.mean(dim=1)                              # [B,T] dB 均值
++    silence = mask & (target_energy <= float(silence_db_threshold))
++    if int(silence.sum()) == 0 and int(mask.sum()) > 0:
++        # 没有低于绝对阈值的帧时，取有效帧能量最低 10% 作为静音代理（至少 1 帧）
++        flat_idx = torch.nonzero(mask.reshape(-1), as_tuple=False).reshape(-1)
++        vals = target_energy.reshape(-1)[flat_idx]
++        k = max(1, int(math.ceil(vals.numel() * 0.1)))
++        thr = torch.topk(vals, k=k, largest=False).values.max()
++        silence = mask & (target_energy <= thr)
++        out["silence_proxy_quantile"] = 1.0
++    else:
++        out["silence_proxy_quantile"] = 0.0
++    out["mel_mae_silence_db"] = _mean_masked(frame_err, silence)
++
++    transient = None
++    if boundary_target is not None:
++        bt = boundary_target[:B, :T] > 0.5
++        transient = mask & bt
++    if transient is None or int(transient.sum()) == 0:
++        if flux.shape[-1] > 0 and int(m2.sum()) > 0:
++            vals = flux[m2]
++            k = max(1, int(math.ceil(vals.numel() * 0.1)))
++            thr = torch.topk(vals, k=min(k, vals.numel()), largest=True).values.min()
++            tmask = flux >= thr
++            transient = torch.zeros_like(mask)
++            transient[:, :-1] = tmask
++            transient &= mask
++        else:
++            transient = torch.zeros_like(mask)
++    out["mel_mae_transient_db"] = _mean_masked(frame_err, transient)
++    out["mel_mae_onset_db"] = out["mel_mae_transient_db"]
++
++    # ---- F0 / voicing ----
++    if f0_pred is not None and f0_gt is not None:
++        f0p = f0_pred[:B, :T].float()
++        f0g = f0_gt[:B, :T].float()
++        gt_voiced = mask & (f0g > 0)
++        if voicing_gt is not None:
++            gt_voiced = gt_voiced & (voicing_gt[:B, :T] > 0.5)
++        pred_voiced = (voicing_pred[:B, :T] > 0.5) if voicing_pred is not None else (f0p > 0)
++        f0mask = gt_voiced & pred_voiced & (f0p > 0)
++        out["f0_eval_frame_count"] = float(int(f0mask.sum()))
++        if int(f0mask.sum()) > 0:
++            cents = 1200.0 / math.log(2.0) * torch.log(
++                f0p[f0mask].clamp_min(1e-6) / f0g[f0mask].clamp_min(1e-6))
++            rmse = torch.sqrt(cents.pow(2).mean())
++            out["f0_rmse_cents"] = float(rmse)
++            out["f0_mae_cents"] = float(cents.abs().mean())
++            out["f0_corr"] = _f0_corr(f0p[f0mask], f0g[f0mask])
++            out["f0_octave_error_rate"] = float((cents.abs() >= float(octave_error_cents)).float().mean())
++        else:
++            out["f0_rmse_cents"] = 0.0
++            out["f0_mae_cents"] = 0.0
++            out["f0_corr"] = 0.0
++            out["f0_octave_error_rate"] = 0.0
++    else:
++        out["f0_eval_frame_count"] = 0.0
++        out["f0_rmse_cents"] = 0.0
++        out["f0_mae_cents"] = 0.0
++        out["f0_corr"] = 0.0
++        out["f0_octave_error_rate"] = 0.0
++
++    if voicing_pred is not None and voicing_gt is not None:
++        vp = voicing_pred[:B, :T] > 0.5
++        vg = voicing_gt[:B, :T] > 0.5
++        tp = int((vp & vg & mask).sum())
++        fp = int((vp & (~vg) & mask).sum())
++        fn = int(((~vp) & vg & mask).sum())
++        tn = int(((~vp) & (~vg) & mask).sum())
++        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
++        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
++        f1 = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0
++        out["voicing_precision"] = float(prec)
++        out["voicing_recall"] = float(rec)
++        out["voicing_f1"] = float(f1)
++        out["unvoiced_fpr"] = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
++        out["voicing_accuracy"] = float((tp + tn) / max(1, tp + fp + fn + tn))
++    else:
++        out["voicing_precision"] = 0.0
++        out["voicing_recall"] = 0.0
++        out["voicing_f1"] = 0.0
++        out["unvoiced_fpr"] = 0.0
++        out["voicing_accuracy"] = 0.0
++
++    # ---- duration ----
++    if dur_pred is not None and dur_gt is not None:
++        dp_ = dur_pred.float()
++        dg_ = dur_gt.float()
++        if phn_id is not None:
++            pid = phn_id[:dp_.shape[0], :dp_.shape[1]]
++            pmask = (pid != 0) | (dg_ > 0)
++        else:
++            pmask = torch.ones_like(dg_, dtype=torch.bool)
++        out["duration_valid_count"] = float(int(pmask.sum()))
++        if int(pmask.sum()) > 0:
++            err = (dp_[pmask] - dg_[pmask]).abs()
++            out["duration_mae_frames"] = float(err.mean())
++            out["duration_mae_ms"] = float(err.mean() * 1000.0 / float(frame_rate))
++            out["duration_mape_pct"] = float(
++                (err / dg_[pmask].clamp_min(1e-6)).mean() * 100.0)
++        else:
++            out["duration_mae_frames"] = 0.0
++            out["duration_mae_ms"] = 0.0
++            out["duration_mape_pct"] = 0.0
++    else:
++        out["duration_valid_count"] = 0.0
++        out["duration_mae_frames"] = 0.0
++        out["duration_mae_ms"] = 0.0
++        out["duration_mape_pct"] = 0.0
++
++    # ---- boundary F1 + onset 位置误差 ----
++    if boundary_logits is not None and boundary_target is not None:
++        bl = boundary_logits[:B, :T].float()
++        bt_ = boundary_target[:B, :T].float()
++        prob = torch.sigmoid(bl) * mask.float()
++        bpred = (prob > 0.5) & mask
++        bgt = (bt_ > 0.5) & mask
++        tp = int((bpred & bgt).sum())
++        fp = int((bpred & (~bgt)).sum())
++        fn = int(((~bpred) & bgt).sum())
++        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
++        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
++        out["boundary_precision"] = float(prec)
++        out["boundary_recall"] = float(rec)
++        out["boundary_f1"] = float(2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
++        # onset 位置误差：pred/GT 边界概率质量质心差（帧）
++        t_idx = torch.arange(T, device=pred_db.device, dtype=torch.float32).unsqueeze(0)
++        gt_sum = (bt_ * mask.float()).sum(dim=1)
++        pr_sum = prob.sum(dim=1)
++        errs = []
++        for i in range(B):
++            if float(gt_sum[i]) > 0 and float(pr_sum[i]) > 0:
++                gc = float((t_idx[0] * bt_[i] * mask[i].float()).sum() / gt_sum[i])
++                pc = float((t_idx[0] * prob[i]).sum() / pr_sum[i])
++                errs.append(abs(pc - gc))
++        out["onset_error_frames"] = float(sum(errs) / len(errs)) if errs else 0.0
++        out["onset_error_ms"] = float(out["onset_error_frames"] * 1000.0 / float(frame_rate))
++    else:
++        out["boundary_precision"] = 0.0
++        out["boundary_recall"] = 0.0
++        out["boundary_f1"] = 0.0
++        out["onset_error_frames"] = 0.0
++        out["onset_error_ms"] = 0.0
++
++    # ---- 计数 ----
++    out["valid_frame_count"] = float(int(mask.sum()))
++    # 分段长度（秒）：按每条样本的有效帧均值统计，供分 source/singer 报告。
++    out["segment_length_sec"] = float(mask.sum(dim=1).float().mean() / float(frame_rate))
++    out["voiced_frame_count"] = float(int(voiced.sum()))
++    out["unvoiced_frame_count"] = float(int(unvoiced.sum()))
++    out["silence_frame_count"] = float(int(silence.sum()))
++    out["transient_frame_count"] = float(int(transient.sum()))
++    return out
++
++
++def _slice_first(x, idx, B):
++    if torch.is_tensor(x) and x.dim() >= 1 and x.shape[0] == B:
++        return x[idx]
++    return x
++
++
++def compute_validation_metrics(
++    pred_db, target_db, valid_len=None, *,
++    f0_pred=None, f0_gt=None, voicing_pred=None, voicing_gt=None,
++    dur_pred=None, dur_gt=None, phn_id=None,
++    boundary_logits=None, boundary_target=None,
++    silence_db_threshold=-70.0, octave_error_cents=600.0,
++    frame_rate=200.0, groups=None, group_keys=DEFAULT_GROUP_KEYS,
++    ref_fallback=None,
++):
++    """计算验证指标字典（值均为 Python float）。
++
++    pred_db/target_db: [B,D,T]（dB 域，已反归一化）；其余帧级 [B,T]、音素级 [B,L]。
++    groups: 可选 [{"prefix": "by_source", "ids": Tensor[B], "labels": {id: name}}...]，
++            按组分别输出核心指标 `{prefix}/{label}/{metric}`。
++    """
++    pred_db = pred_db.detach().float()
++    target_db = target_db.detach().float()
++    B, D, T = pred_db.shape
++    device = pred_db.device
++    mask = _mask_2d(valid_len, B, T, device)
++    out = _core_metrics(
++        pred_db, target_db, mask, f0_pred=f0_pred, f0_gt=f0_gt,
++        voicing_pred=voicing_pred, voicing_gt=voicing_gt,
++        dur_pred=dur_pred, dur_gt=dur_gt, phn_id=phn_id,
++        boundary_logits=boundary_logits, boundary_target=boundary_target,
++        silence_db_threshold=silence_db_threshold,
++        octave_error_cents=octave_error_cents, frame_rate=frame_rate)
++    fb_ids = None
++    if ref_fallback is not None:
++        cand = torch.as_tensor(ref_fallback, device=device).reshape(-1)
++        if cand.numel() == B:
++            fb_ids = cand
++            out["fallback_ratio"] = float((fb_ids > 0).float().mean())
++    if groups:
++        keys = set(group_keys or ())
++        for grp in groups:
++            ids = grp.get("ids")
++            if ids is None:
++                continue
++            ids = torch.as_tensor(ids, device=device).reshape(-1)
++            if ids.numel() != B:
++                continue
++            labels = grp.get("labels") or {}
++            prefix = grp.get("prefix", "group")
++            for gid in torch.unique(ids).tolist():
++                idx = torch.nonzero(ids == int(gid), as_tuple=False).reshape(-1)
++                if idx.numel() == 0:
++                    continue
++                sub = _core_metrics(
++                    pred_db[idx], target_db[idx], mask[idx],
++                    f0_pred=_slice_first(f0_pred, idx, B),
++                    f0_gt=_slice_first(f0_gt, idx, B),
++                    voicing_pred=_slice_first(voicing_pred, idx, B),
++                    voicing_gt=_slice_first(voicing_gt, idx, B),
++                    dur_pred=_slice_first(dur_pred, idx, B),
++                    dur_gt=_slice_first(dur_gt, idx, B),
++                    phn_id=_slice_first(phn_id, idx, B),
++                    boundary_logits=_slice_first(boundary_logits, idx, B),
++                    boundary_target=_slice_first(boundary_target, idx, B),
++                    silence_db_threshold=silence_db_threshold,
++                    octave_error_cents=octave_error_cents, frame_rate=frame_rate)
++                if fb_ids is not None:
++                    # 分 source/singer 的 ref 回退比例（fallback 子集指标亦单独输出）。
++                    sub["fallback_ratio"] = float((fb_ids[idx] > 0).float().mean())
++                label = labels.get(int(gid), str(gid)) if isinstance(labels, dict) \
++                    else (labels[int(gid)] if isinstance(labels, (list, tuple)) and int(gid) < len(labels)
++                          else str(gid))
++                label = _safe_label(label)
++                for k, v in sub.items():
++                    if not keys or k in keys:
++                        out[f"{prefix}/{label}/{k}"] = float(v)
++    return {k: float(v) for k, v in out.items()}
+diff --git a/svs/train/trainer.py b/svs/train/trainer.py
+index 0c00023..ae86556 100644
+--- a/svs/train/trainer.py
++++ b/svs/train/trainer.py
+@@ -5,6 +5,7 @@ FINAL_PLAN §7.2/§7.3 兑现：可选 linear-warmup+cosine 调度（由外部 b
+ """
+ from __future__ import annotations
+ 
++import math
+ import os
+ import time
+ from collections import defaultdict, deque
+@@ -59,7 +60,8 @@ class Trainer:
+                  scheduler=None, frozen_modules=None,
+                  eval_loader=None, eval_fn=None, eval_every=None,
+                  early_stop_patience=0, keep_last_k=0, eval_max_batches=20,
+-                 train_modules=None, eval_score_only=False, eval_overrides=None):
++                 train_modules=None, eval_score_only=False, eval_overrides=None,
++                 eval_conditions=None, eval_primary_condition=None):
+         self.cfg = cfg
+         self.model = model
+         self.optimizer = optimizer
+@@ -76,6 +78,13 @@ class Trainer:
+         # eval_overrides：验证期临时写入 cfg.train 的键（如 _force_pred_dur），
+         # _evaluate 结束恢复；让 eval_fn 能区分训练步与验证步（验证 step 恒为 0）。
+         self.eval_overrides = dict(eval_overrides or {})
++        # 2026-12-19 评审实验 0：验证四种条件组合（每项为可合并到 cfg.train 的覆盖字典）；
++        # None=旧单条件验证，行为兼容。eval_primary_condition 指定早停/best 用哪一条件。
++        self.eval_conditions = (dict(eval_conditions)
++                                if isinstance(eval_conditions, dict) and eval_conditions else None)
++        self.eval_primary_condition = eval_primary_condition
++        self._last_val_metric_key = "val_loss"
++        self._last_val_condition = None
+         self.model.to(self.device)
+         os.makedirs(out_dir, exist_ok=True)
+         # 审查 P0-4：真正读取 cfg.train.amp_dtype；bf16 免 GradScaler，
+@@ -90,42 +99,132 @@ class Trainer:
+         self.keep_last_k = max(0, int(keep_last_k or 0))
+         self.eval_max_batches = max(1, int(eval_max_batches))
+ 
++    def _eval_once(self, cfg, tr, overrides):
++        """单条件验证遍历：返回 {metric: mean/sum}（含 "loss"）。
++
++        2026-12-19 实验 0：聚合 eval_fn 返回的完整 metrics 字典（此前直接丢弃）。
++        帧数类 key（`*_count` 且非分组 key）跨 batch 求和，其余按 batch 均值；
++        旧 eval_fn 只返回 (loss, {}) 时仍可用（loss → "loss"）。
++        """
++        total, count = 0.0, 0
++        sums = defaultdict(float)
++        cnts = defaultdict(int)
++        old_overrides = {}
++        _missing = object()
++        if tr is not None:
++            for k, v in overrides.items():
++                if isinstance(tr, dict):
++                    old_overrides[k] = tr.get(k, _missing)
++                    tr[k] = v
++                else:
++                    old_overrides[k] = getattr(tr, k, _missing)
++                    setattr(tr, k, v)
++        try:
++            for i, batch in enumerate(self.eval_loader):
++                if i >= self.eval_max_batches:
++                    break
++                batch = {k: (v.to(self.device) if torch.is_tensor(v) else v)
++                         for k, v in batch.items()}
++                loss, metrics = self.eval_fn(self.model, batch, cfg, 0)
++                lv = float(loss.detach()) if torch.is_tensor(loss) else float(loss)
++                if not math.isfinite(lv):
++                    lv = 0.0
++                total += lv
++                count += 1
++                md = dict(metrics or {})
++                md.setdefault("loss", lv)
++                for k, v in md.items():
++                    if torch.is_tensor(v):
++                        if v.numel() == 1:
++                            v = float(v.detach().float().reshape(-1)[0])
++                        else:
++                            v = float(v.detach().float().mean())
++                    if isinstance(v, bool):
++                        v = float(v)
++                    if not isinstance(v, (int, float)):
++                        continue
++                    fv = float(v)
++                    if not math.isfinite(fv):
++                        continue
++                    sums[k] += fv
++                    cnts[k] += 1
++        finally:
++            if tr is not None:
++                for k, v in old_overrides.items():
++                    if isinstance(tr, dict):
++                        if v is _missing:
++                            tr.pop(k, None)
++                        else:
++                            tr[k] = v
++                    elif v is _missing:
++                        try:
++                            delattr(tr, k)
++                        except AttributeError:
++                            pass
++                    else:
++                        setattr(tr, k, v)
++        out = {}
++        for k, s in sums.items():
++            # 帧/样本计数类 key 跨 batch 求和；其余（含分组指标）取均值。
++            if k.endswith("_count"):
++                out[k] = float(s)
++            else:
++                out[k] = float(s / max(1, cnts[k]))
++        out["loss"] = float(total / max(1, count))
++        return out
++
+     def _evaluate(self, cfg):
+-        """在验证 loader 上计算监控指标（越小越好），评估后恢复 train 状态。"""
++        """在验证 loader 上计算监控指标（越小越好），评估后恢复 train 状态。
++
++        返回扁平 dict（值均为 float）；primary 指标键存于
++        `self._last_val_metric_key`（默认 "val_loss"）。兼容旧 eval_fn 仅返回
++        (标量 loss, {}) 的调用方。eval_conditions 非空时逐条件评估，键形如
++        `<condition>/<metric>`，并令 `val_loss` 与 primary 条件的 `loss` 绑定同一值。
++        """
+         was_training = self.model.training
+         self.model.eval()
+-        total, count = 0.0, 0
+         tr = getattr(cfg, "train", None)
+         old_force = getattr(tr, "_force_score_only", False) if tr is not None else False
+-        if self.eval_score_only and tr is not None:
+-            tr._force_score_only = True   # 让 Step3 的 eval_fn 走「仅乐谱」分支
+-        old_overrides = {}
++        old_eval_mode = getattr(tr, "_eval_mode", False) if tr is not None else False
+         if tr is not None:
+-            for k, v in self.eval_overrides.items():
+-                old_overrides[k] = getattr(tr, k, None)
+-                setattr(tr, k, v)
++            if self.eval_score_only:
++                tr._force_score_only = True   # 让 Step3 的 eval_fn 走「仅乐谱」分支
++            tr._eval_mode = True             # step_fn 据此追加验证指标（非训练日志）
+         try:
+             with torch.no_grad():
+-                for i, batch in enumerate(self.eval_loader):
+-                    if i >= self.eval_max_batches:
+-                        break
+-                    batch = {k: (v.to(self.device) if torch.is_tensor(v) else v)
+-                             for k, v in batch.items()}
+-                    loss, _ = self.eval_fn(self.model, batch, cfg, 0)
+-                    total += float(loss.detach())
+-                    count += 1
++                if self.eval_conditions:
++                    flat = {}
++                    for cond_name, cond_ov in self.eval_conditions.items():
++                        merged = dict(self.eval_overrides)
++                        merged.update(cond_ov or {})
++                        res = self._eval_once(cfg, tr, merged)
++                        for k, v in res.items():
++                            flat[f"{cond_name}/{k}"] = float(v)
++                    primary = self.eval_primary_condition
++                    if primary not in self.eval_conditions:
++                        primary = ("gt_dur_pred_f0"
++                                   if "gt_dur_pred_f0" in self.eval_conditions
++                                   else next(iter(self.eval_conditions)))
++                    self._last_val_condition = primary
++                    self._last_val_metric_key = f"{primary}/loss"
++                    flat["val_loss"] = float(flat.get(self._last_val_metric_key, 0.0))
++                    return flat
++                res = self._eval_once(cfg, tr, self.eval_overrides)
++                self._last_val_condition = None
++                self._last_val_metric_key = "val_loss"
++                out = {k: float(v) for k, v in res.items() if k != "loss"}
++                out["val_loss"] = float(res.get("loss", 0.0))
++                return out
+         finally:
+-            if self.eval_score_only and tr is not None:
+-                tr._force_score_only = old_force
+             if tr is not None:
+-                for k, v in old_overrides.items():
+-                    setattr(tr, k, v)
+-        if was_training:
+-            self.model.train()
+-            eval_frozen_modules(self.model, self.frozen_modules)
+-            for module in self.train_modules:
+-                module.train()
+-        return total / max(1, count)
++                if self.eval_score_only:
++                    tr._force_score_only = old_force
++                tr._eval_mode = old_eval_mode
++            if was_training:
++                self.model.train()
++                eval_frozen_modules(self.model, self.frozen_modules)
++                for module in self.train_modules:
++                    module.train()
+ 
+     def _optimizer_params(self):
+         """返回 optimizer 实际持有的参数（去重）。
+@@ -186,6 +285,18 @@ class Trainer:
+                   "数据加载器从头遍历（ckpt 未存 data RNG），step/学习率/权重/优化器矩连续")
+         return start_step
+ 
++    @staticmethod
++    def _grad_norm(params, clip=None):
++        """计算梯度 L2 范数（裁剪前）；clip>0 时原地裁剪并返回裁剪前范数。"""
++        grads = [p.grad for p in params if p.grad is not None]
++        if not grads:
++            return 0.0
++        if clip is not None and clip > 0:
++            gn = torch.nn.utils.clip_grad_norm_(params, clip)
++            return float(gn.detach()) if torch.is_tensor(gn) else float(gn)
++        total = torch.sqrt(sum(g.detach().float().pow(2).sum() for g in grads))
++        return float(total)
++
+     def run(self, loader, step_fn, max_steps=None, ckpt_name="last.pt", log_fn=None,
+             resume=None):
+         cfg = self.cfg
+@@ -205,6 +316,10 @@ class Trainer:
+         for module in self.train_modules:
+             module.train()
+         t0 = time.time()
++        pure_train_sec = 0.0
++        eval_sec = 0.0
++        ckpt_sec = 0.0
++        eval_count = 0
+         pbar = tqdm(range(start_step, max_steps), desc="train", dynamic_ncols=True)
+         history = defaultdict(lambda: deque(maxlen=HISTORY_MAXLEN))
+         step = start_step
+@@ -216,6 +331,14 @@ class Trainer:
+         do_eval = (self.eval_loader is not None and self.eval_fn is not None
+                    and eval_every > 0)
+         best = float("inf")
++        best_step = None
++        best_val_metrics = None
++        best_val_condition = None
++        best_val_metric_key = None
++        last_val_metrics = None
++        last_val_condition = None
++        last_val_metric_key = None
++        val_history = []          # list of {step, metric_key, condition, primary, metrics}
+         bad_steps = 0
+         saved_steps = deque()
+         if self.keep_last_k > 0 and os.path.isdir(self.out_dir):
+@@ -234,6 +357,7 @@ class Trainer:
+                 if os.path.exists(old):
+                     os.remove(old)
+         while step < max_steps:
++            t_batch = time.time()
+             try:
+                 batch = next(data_iter)
+             except StopIteration:
+@@ -255,65 +379,135 @@ class Trainer:
+                 loss, metrics = step_fn(self.model, batch, cfg, step)
+                 (loss / accum).backward()
+             micro += 1
++            pure_train_sec += time.time() - t_batch
+             # 梯度累积：攒满 accum 个 micro-batch 才推进一步
+             if micro < accum:
+                 continue
+             micro = 0
++            t_opt = time.time()
++            lr_now = float(self.optimizer.param_groups[0].get("lr", 0.0))
++            gn = 0.0
+             if self.scaler is not None:
+                 if cfg.train.grad_clip > 0:
+                     self.scaler.unscale_(self.optimizer)
+-                    torch.nn.utils.clip_grad_norm_(clip_params, cfg.train.grad_clip)
++                    gn = self._grad_norm(clip_params, cfg.train.grad_clip)
++                else:
++                    gn = self._grad_norm(clip_params)
+                 self.scaler.step(self.optimizer)
+                 self.scaler.update()
+             else:
+-                if cfg.train.grad_clip > 0:
+-                    torch.nn.utils.clip_grad_norm_(clip_params, cfg.train.grad_clip)
++                gn = self._grad_norm(clip_params, cfg.train.grad_clip)
+                 self.optimizer.step()
+             if self.scheduler is not None:
+                 self.scheduler.step()
++            pure_train_sec += time.time() - t_opt
+             step += 1
+-            for k, v in metrics.items():
+-                history[k].append(float(v))
++            # 2026-12-19 实验 0：每步记录完整指标（含 total / grad_norm / learning_rate）。
++            step_metrics = {k: float(v.detach()) if torch.is_tensor(v) else float(v)
++                            for k, v in dict(metrics or {}).items()}
++            step_metrics.setdefault("total", float(loss.detach()) if torch.is_tensor(loss)
++                                    else float(loss))
++            step_metrics["grad_norm"] = float(gn)
++            step_metrics["learning_rate"] = float(lr_now)
++            for k, v in step_metrics.items():
++                if math.isfinite(v):
++                    history[k].append(v)
+             if step % cfg.train.log_every == 0 or step == 1:
+                 # lr 一并打印：--ckpt 恢复后可直接对比「恢复前后 LR 轨迹一致」
+                 # （TRAINING_PRE_TODO §3.2 恢复验收口径）。
+-                _lr = float(self.optimizer.param_groups[0].get("lr", 0.0))
+-                msg = (f"step {step}/{max_steps} loss={loss.item():.4f} "
+-                       f"lr={_lr:.6e}")
+-                msg += " " + " ".join(f"{k}={float(v):.4f}" for k, v in metrics.items())
++                msg = (f"step {step}/{max_steps} loss={step_metrics['total']:.4f} "
++                       f"lr={lr_now:.6e} grad_norm={gn:.4f}")
++                msg += " " + " ".join(
++                    f"{k}={v:.4f}" for k, v in step_metrics.items()
++                    if k not in ("total", "grad_norm", "learning_rate"))
+                 pbar.set_postfix_str(msg)
+                 if log_fn:
+-                    log_fn(step, loss.item(), dict(metrics))
++                    log_fn(step, step_metrics["total"], dict(step_metrics))
+                 else:
+                     tqdm.write(msg)
+             if cfg.train.save_every and step % cfg.train.save_every == 0:
++                t_ck = time.time()
+                 step_ckpt = os.path.join(self.out_dir, f"step_{step}.pt")
+-                save_ckpt(step_ckpt, self.model, self.optimizer, step)
++                save_ckpt(step_ckpt, self.model, self.optimizer, step,
++                          extra={"step": step, "save_kind": "periodic",
++                                 "val_metrics": dict(last_val_metrics or {}),
++                                 "val_metric_key": last_val_metric_key,
++                                 "val_condition": last_val_condition,
++                                 "best_val_metric": (best if do_eval and math.isfinite(best)
++                                                     else None),
++                                 "best_val_metric_key": best_val_metric_key})
++                ckpt_sec += time.time() - t_ck
+                 if self.keep_last_k > 0:
+                     saved_steps.append(step_ckpt)
+                     while len(saved_steps) > self.keep_last_k:
+                         old = saved_steps.popleft()
+                         if os.path.exists(old):
+                             os.remove(old)
+-            # 验证早停 + best ckpt
++            # 验证早停 + best ckpt（验证返回完整字典；best 与打印用同一变量）
+             if do_eval and step % eval_every == 0:
+-                val_metric = self._evaluate(cfg)
++                t_ev = time.time()
++                val_dict = self._evaluate(cfg)
++                eval_sec += time.time() - t_ev
++                eval_count += 1
++                primary_key = self._last_val_metric_key
++                val_metric = float(val_dict.get(primary_key, val_dict.get("val_loss", 0.0)))
++                last_val_metrics = dict(val_dict)
++                last_val_condition = self._last_val_condition
++                last_val_metric_key = primary_key
+                 history["val_metric"].append(val_metric)
++                # val_history 保留每条件同口径分量（排除 by_source/by_singer/by_fallback
++                # 分组键，避免长跑 JSON 膨胀）；完整字典见 last/best_val_metrics 与
++                # checkpoint metadata["extra"]["val_metrics"]。
++                compact = {k: v for k, v in val_dict.items() if k.count("/") <= 1}
++                val_history.append({
++                    "step": step, "metric_key": primary_key,
++                    "condition": self._last_val_condition,
++                    "primary": val_metric, "metrics": compact,
++                })
++                if len(val_history) > 200:
++                    del val_history[:-200]
+                 if val_metric < best - 1e-6:
+                     best = val_metric
++                    best_step = step
++                    best_val_metrics = dict(val_dict)
++                    best_val_condition = self._last_val_condition
++                    best_val_metric_key = primary_key
+                     bad_steps = 0
++                    t_ck = time.time()
+                     save_ckpt(os.path.join(self.out_dir, "best.pt"),
+-                              self.model, self.optimizer, step)
+-                    pbar.set_postfix_str(f"step {step}/{max_steps} val={val_metric:.4f} *best")
++                              self.model, self.optimizer, step,
++                              extra={"step": step, "save_kind": "best",
++                                     "val_metric": val_metric,
++                                     "val_metric_key": primary_key,
++                                     "best_val_metric": best,
++                                     "val_condition": self._last_val_condition,
++                                     "val_metrics": dict(val_dict)})
++                    ckpt_sec += time.time() - t_ck
++                    pbar.set_postfix_str(
++                        f"step {step}/{max_steps} {primary_key}={val_metric:.4f} *best")
+                 else:
+                     bad_steps += 1
++                    pbar.set_postfix_str(
++                        f"step {step}/{max_steps} {primary_key}={val_metric:.4f} "
++                        f"(best={best:.4f})")
+                     if self.early_stop_patience > 0 and bad_steps >= self.early_stop_patience:
+-                        tqdm.write(f"[early-stop] step {step}: val 连续 {bad_steps} 次未改善 "
+-                                   f"(best={best:.4f})，提前停止")
++                        tqdm.write(f"[early-stop] step {step}: {primary_key} 连续 {bad_steps} "
++                                   f"次未改善 (best={best:.4f})，提前停止")
+                         break
+             pbar.update(1)
+         pbar.close()
+-        save_ckpt(os.path.join(self.out_dir, ckpt_name), self.model, self.optimizer, step)
++        t_ck = time.time()
++        last_primary = (last_val_metrics.get(last_val_metric_key)
++                        if (last_val_metrics and last_val_metric_key) else None)
++        save_ckpt(os.path.join(self.out_dir, ckpt_name), self.model, self.optimizer, step,
++                  extra={"step": step, "save_kind": "last",
++                         "val_metric": last_primary,
++                         "val_metric_key": last_val_metric_key,
++                         "best_val_metric": best if do_eval and math.isfinite(best) else None,
++                         "best_val_metric_key": best_val_metric_key,
++                         "val_condition": last_val_condition,
++                         "val_metrics": last_val_metrics or {}})
++        ckpt_sec += time.time() - t_ck
+         elapsed = time.time() - t0
+         # 恢复运行时 sec/step 只摊本次实际执行的步数（step - start_step）。
+         sec_per_step = elapsed / max(1, step - start_step)
+@@ -323,7 +517,20 @@ class Trainer:
+             "steps_run": step - start_step,
+             "elapsed_sec": elapsed,
+             "sec_per_step": sec_per_step,
+-            "best_val_metric": best if do_eval else None,
++            # 2026-12-19 实验 0：时间拆分（纯训练/验证/checkpoint/总墙钟，单位秒）
++            "pure_train_sec": pure_train_sec,
++            "eval_sec": eval_sec,
++            "ckpt_sec": ckpt_sec,
++            "eval_count": eval_count,
++            # best 与打印绑定同一变量（04 直接使用 stats["best_val_metric"]）
++            "best_val_metric": (best if do_eval and math.isfinite(best) else None),
++            "best_val_step": best_step,
++            "best_val_metric_key": best_val_metric_key,
++            "best_val_condition": best_val_condition,
++            "best_val_metrics": best_val_metrics or {},
++            "last_val_metrics": last_val_metrics or {},
++            "val_metric_key": best_val_metric_key or self._last_val_metric_key,
++            "val_history": val_history,
+             "early_stopped": bool(do_eval and self.early_stop_patience > 0
+                                   and bad_steps >= self.early_stop_patience),
+             "history": dict(history),

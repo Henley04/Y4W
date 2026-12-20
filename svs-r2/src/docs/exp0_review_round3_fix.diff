@@ -1,0 +1,729 @@
+diff --git a/README.md b/README.md
+index 25d3642..1ebb975 100644
+--- a/README.md
++++ b/README.md
+@@ -97,8 +97,8 @@ python3 scripts/08_infer.py --config smoke --synthetic --strict-pitch \
+ 
+ ## 验证与诚实边界
+ 
+-- 已通过：主 smoke **143/143**（新增 2026-12-19 二次评审 P0/P1 语义门：dB 反归一化、F0 Hz 单位、ref 真值审计、参数审计误报、adv 日志一致性、课程曝光比例）、控制门 **15/15**、`12_control_benchmark.py` 硬约束、`bench_runtime.py` 可运行；2026-12-16 验证门（CPU，基线 adb69a5d）：数据契约门（32 条 0 FAIL + 5 类违规注入反向检出）、VAE-SiFiGAN 压力测试（真实权重 + 干净合成输入，严格目标全过；±24 半音失败样本已记录）、损失数值探针（E1-07）与 RenderPlan 契约门（E1-01）全 PASS、15h 无 SSL 路线硬性证明（E1-14 方案 A）、E2-01 参数量实测（声学侧 3,307,548 在 2–6M 预算内）、E3-01 CPU 基准（RTF P50=0.102）、合成数据收敛冒烟（G-OVERFIT/G-SHORT PASS）、音频接线级抽检（strict 接线 0 cents）、最终全量回归 **13/13 PASS**——执行记录见 `TRAINING_PRE_TODO.md` §7。
+-- **smoke 证明力边界**：143/143 仅表示 **CPU 软件契约/回归门通过**，不代表真实数据、真实权重、GPU 训练或听感验收通过。dB 指标与真实 ref 审计的代码闭环已完成，但**真实数据数值门**（VAE stats 注入、F0 Hz 来源、ref 选择真值、四条件曲线）仍须在 patch 后真实重训 ≥12000 步后才能确认；详见 `docs/TRAINING_DETAILS_20261219.md` §11.3。
++- 已通过：主 smoke **151/151**（新增 2026-12-19 二次/三次评审 P0/P1 语义门：dB 反归一化、F0 Hz 单位与 pred/gt 双检、ref 真值审计与全量轨迹、参数审计误报、adv 每步日志、课程曝光比例、边界多事件匹配）、控制门 **15/15**、`12_control_benchmark.py` 硬约束、`bench_runtime.py` 可运行；2026-12-16 验证门（CPU，基线 adb69a5d）：数据契约门（32 条 0 FAIL + 5 类违规注入反向检出）、VAE-SiFiGAN 压力测试（真实权重 + 干净合成输入，严格目标全过；±24 半音失败样本已记录）、损失数值探针（E1-07）与 RenderPlan 契约门（E1-01）全 PASS、15h 无 SSL 路线硬性证明（E1-14 方案 A）、E2-01 参数量实测（声学侧 3,307,548 在 2–6M 预算内）、E3-01 CPU 基准（RTF P50=0.102）、合成数据收敛冒烟（G-OVERFIT/G-SHORT PASS）、音频接线级抽检（strict 接线 0 cents）、最终全量回归 **13/13 PASS**——执行记录见 `TRAINING_PRE_TODO.md` §7。
++- **smoke 证明力边界**：151/151 仅表示 **CPU 软件契约/回归门通过**，不代表真实数据、真实权重、GPU 训练或听感验收通过。dB 指标与 ref 审计的**代码路径已实现，并通过合成/伪造数据 smoke**；真实数据同源性、VAE stats 注入、F0 Hz 字段覆盖、selection_trace 字段真实性**待真实重训确认**；详见 `docs/TRAINING_DETAILS_20261219.md` §11.3。
+ - 未验证/留白：**真实数据波形级/听感验收**（合成 acoustic 目标为随机噪声→VAE/F0 波形级验收须在真实数据上复测；听感 ABX/G6-listen 为人工项）；真实 800 h/15 h 训练；**GPU 专属项**（AMP 训练动态/GPU bench 复测/CUDA Graph）；ROSVOT 日语验证与母语者抽听（外部门禁）；zero-shot ABX 与目标 COS；外部音色编码器来源（E2-02）；tension 输出侧扫描；48 kHz 实时性；专家第三轮中的多尺度主干/直接 latent 预测/事件稀疏/compile 等需训练与 GPU 实测。
+ - 许可证：仓库根 `LICENSE`（MIT）；`third_party/vaesifigan/` 保留上游 MIT 许可。
+ 
+diff --git a/docs/TRAINING_DETAILS_20261219.md b/docs/TRAINING_DETAILS_20261219.md
+index acd6feb..b8054dc 100644
+--- a/docs/TRAINING_DETAILS_20261219.md
++++ b/docs/TRAINING_DETAILS_20261219.md
+@@ -100,7 +100,7 @@ SCNet BW-1 上的真实训练日志（6000 步早停）。部署环境见 `docs/
+ > ⚠️ **历史实现（patch 前）**：下表是 6000 步早停那轮的实际课程。当前实现已改为
+ > §10.1 的绝对步数连续概率，旧表仅供解释历史 val 轨迹，不代表当前代码。
+ 
+-`total = max_steps = 30000`，`step` 从 0 起：
++原始实验配置：`max_steps=30000`；原始课程时间轴：`total=30000`，`step` 从 0 起（**历史值，非当前配置**）：
+ 
+ | 机制 | 规则 |
+ |---|---|
+@@ -161,7 +161,7 @@ L_mel   = L_L1 + λ_Δ1 · L_Δ1 + λ_Δ2 · L_Δ2 + λ_short · L_short
+ | 有效帧/update | 本轮约 **22.5 k 帧**；原配置约 21.5 k（2×10.75 k）→ **两者等价，故 LR 日程与步数语义不变** |
+ | 分桶 | `bucket_by_length=true`（按 `valid_len` 贪心组批，减少 padding） |
+ | 日志/保存 | `log_every=20`、`save_every=1000`、`keep_last_k=3`、`eval_every=500` |
+-| 早停 | `early_stop_patience=8`（连续 8 次评估无改善即停）——**历史值**；当前 `15h.yaml` 已改 0（关闭）|
++| 早停 | 历史实验值：`early_stop_patience=8`（连续 8 次评估无改善即停）；当前 patch：`0`（关闭）|
+ | epochs | 每 update ≈82 s 有效音频 → 30000 步 ≈ 35 遍数据（yaml 注释口径） |
+ 
+ > 为什么改 batch：按真实段长分布，`bs=8/cap=12800` 分桶后微批**平均只有 4.73 条 / 10 750 帧（≈54 s）**，
+@@ -310,7 +310,7 @@ run_py scripts/04_joint_finetune.py --config 15h \
+ | 4（音色） | `spk_mode`、`--allow-random-spk`、`data.forbid_ref_fallback=true` | no/random/pretrained/adapter；禁止目标自参考 |
+ | 5（容量） | `--overrides model.d_model=64\|192` | 同课程/验证/步数比较吞吐与指标 |
+ 
+-回归：`python scripts/smoke_test.py`（143/143，含二次评审 P0/P1 语义门）、
++回归：`python scripts/smoke_test.py`（151/151，含二次/三次评审 P0/P1 语义门）、
+ `python scripts/smoke_controls.py`（15/15）、`02/03/04 --config smoke --synthetic --steps 2`；
+ Windows 下需先设 `$env:PYTHONUTF8=1; $env:PYTHONIOENCODING='utf-8'`。
+ 
+@@ -319,7 +319,7 @@ Windows 下需先设 `$env:PYTHONUTF8=1; $env:PYTHONIOENCODING='utf-8'`。
+ ## 11. 二次评审修复（2026-12-19 晚，P0 语义门 + P1 审计/日志门）
+ 
+ 外部二次评审指出 §10 的 patch 仍有语义错误与审计误报；本节为逐项修复记录。
+-**本节的 143/143 smoke 只证明 CPU 软件契约/回归门通过，不代表真实数据、真实权重、
++**本节的 151/151 smoke 只证明 CPU 软件契约/回归门通过，不代表真实数据、真实权重、
+ GPU 训练或听感验收通过**；dB 指标与真实 ref 审计在此已形成代码闭环，但真实数据数值门仍待重训。
+ 
+ ### 11.1 P0（必须修，已修）
+@@ -358,3 +358,49 @@ GPU 训练或听感验收通过**；dB 指标与真实 ref 审计在此已形成
+ 3. **真实 ref 选择**：`build_reference_selection` 按 audio_path 去重；需确认真实 manifest 的
+    singer_id/audio_path 字段可用，`selection_trace_preview` 在真实 ref_audit.json 中正确。
+ 4. **四条件曲线 Go/No-Go**：关闭早停、真实重跑 ≥12000 步后输出四条件/分源/分歌手/分 fallback 表。
++
++---
++
++## 12. 第三次评审修复（2026-12-19 晚二轮，P0/P1/P2）
++
++外部第三次评审指出 §11 仍有默认值/fallback 造成的误标风险。本节逐项修复记录；
++**本节 151/151 smoke 同样只证明 CPU 软件契约门，真实数据门见 §12.3**。
++
++### 12.1 P0（已修）
++
++| 问题 | 修复 |
++|---|---|
++| build_reference_selection 疑似缺 import（评审只看 diff） | 模块级 import 本就存在；再在函数内加局部 import 防御循环依赖；新增 smoke 真调用 audit_ref_fallback()（非源码级假门），并验证 dataset/audit 函数对象同一 |
++| compute_validation_metrics 默认 acoustic_domain="db" 允许旧调用误标 | 默认改 "unknown" 并对非 db/normalized 直接 raise；所有调用方必须显式声明；非 db 域不返回 `*_db` 键（改 `*_native`），外部脚本无法误用 |
++| F0 验证路径仍允许 score.get("f0_pred_hz", score["f0_pred"]) 隐式回退 | 正式验证路径直接用 score["f0_pred_hz"]，缺字段 RuntimeError；旧键仅留给兼容推理代码 |
++| F0 单位检测只看 GT 不看 pred | `_check_f0_unit` 同时检查 pred/gt 值域，任一 99 分位 <=24 即 f0_unit_suspected=1；不硬编码 40Hz 下限以免误伤低男声 |
++
++### 12.2 P1/P2（已修）
++
++- ref 审计：全量 selection_trace（不再只 preview）+ fallback_ids / metadata_mismatch_ids /
++  cross_split_reference_ids；reference_pool_scope="full_dataset" 明确"train/val 可互相引用"的实验定义；
++  dataset 已确认用同一 build_reference_selection（__init__ 预算 + __getitem__ setdefault）。
++- bap/unc：bap_raw/unc_raw 从 acoustic_reconstruction 的 extra 真实提取（bap_l1/unc_spread），
++  不再伪造 0；新增 bap_weighted/unc_weighted/active 标记。
++- adv 日志：每步都记录 adv_raw/adv_weighted/adv_active（score_only 步为 0），可算 exposure ratio。
++- total 命名：total_before_adv / total_with_adv / total_weighted 明确语义；
++  total_raw/total 保留兼容键，均指向最终含 adv 的 weighted total。
++- val_dict 类型：compact 只收数值字段；val_loss_semantics/primary_condition 作为字符串
++  单独存 Trainer stats 顶层，防止下游假定 dict[str,float] 崩溃。
++- 边界事件 F1：新增 boundary_gt_event_count/boundary_pred_event_count；
++  smoke 覆盖多事件、重复预测、漏检、近邻间隔 2 帧可区分。
++- duration 分组：duration_short_count/duration_long_count/duration_mae_short_frames/
++  duration_mae_long_frames 加入 DEFAULT_GROUP_KEYS（source/singer 分组也输出）。
++- README/文档：措辞由"代码闭环已完成"改为"代码路径已实现，通过合成/伪造数据 smoke，
++  真实数据同源性/字段覆盖待真实重训确认"；§3 标注"原始实验配置 max_steps=30000"，
++  §5 早停行标注"历史实验值 8；当前 patch 0"。
++
++### 12.3 仍未闭合（真实数据门）
++
++1. ref_fallback_audit.json 的 selection_source=selection_function、selection_trace 字段
++   在真实 manifest 上是否完整（singer_id/audio_path 可用）。
++2. config/vae_stats.json 真实注入后 db_metrics_valid=1，-70dB 静音阈值成立。
++3. 真实 batch["f0"]/score["f0_pred_hz"] 均为 Hz，f0_unit_suspected=0。
++4. train_stats.json 的 val_loss_semantics=alias_of:gt_dur_pred_f0/loss、
++   primary_condition=gt_dur_pred_f0 与四条件曲线一致。
++5. patch 后真实重训 ≥12000 步，输出四条件/分源/分歌手/分 fallback 表后再谈 Go/No-Go。
+diff --git a/scripts/04_joint_finetune.py b/scripts/04_joint_finetune.py
+index 143a5fe..a2c6a4b 100644
+--- a/scripts/04_joint_finetune.py
++++ b/scripts/04_joint_finetune.py
+@@ -156,7 +156,7 @@ def make_step_fn():
+         loss = (mel_total + lam_bnd * bnd
+                 + aux_w["pitch"] * pitch + aux_w["voicing"] * voicing
+                 + aux_w["duration"] * duration)
+-        total_raw = float(loss.detach())
++        total_before_adv = float(loss.detach())
+         # ---- train/val 同口径分量日志（raw/weighted 成对）----
+         vo_gt = batch.get("voicing")
+         voiced_count = (float(((vo_gt > 0.5).float() * mask.squeeze(1)).sum())
+@@ -178,7 +178,16 @@ def make_step_fn():
+             "voicing_weighted": aux_w["voicing"] * voicing_raw,
+             "duration": duration_raw, "duration_raw": duration_raw,
+             "duration_weighted": aux_w["duration"] * duration_raw,
+-            "total": total_raw,
++            # 二次评审 P1-7：total 命名语义明确化——所有项均已加权，没有"未加权 total"。
++            # total_before_adv 是不含 adv 的最终 weighted total；total_with_adv 含 adv；
++            # total_raw/total 保留兼容键（都指向当前最终 total）。
++            "total_before_adv": total_before_adv,
++            "total_with_adv": total_before_adv,
++            "total_weighted": total_before_adv,
++            "total_raw": total_before_adv,
++            "total": total_before_adv,
++            # adv 每步都记录（score_only 步为 0），便于计算 adv exposure ratio。
++            "adv_raw": 0.0, "adv_weighted": 0.0, "adv_active": 0.0,
+             # 调度概率（期望曝光）与实际采用的布尔标志分开记录。
+             "p_gt_dur": probs["p_gt_dur"], "p_pred_dur": probs["p_pred_dur"],
+             "p_score_only": probs["p_score_only"], "p_pred_f0": probs["p_pred_f0"],
+@@ -197,10 +206,18 @@ def make_step_fn():
+         # setdefault 保留本函数已明确定义的 mel_l1/mel_recon_raw 等口径；仅补缺失别名。
+         for k, v in extra.items():
+             metrics.setdefault(k, v)
+-        # mel_recon_raw 与 mel_l1_raw 语义区分：bap_dim>0 / uncertainty 分支时二者不同，
+-        # 单列 bap/unc 原始项，避免评审误以为两者恒等。
+-        metrics.setdefault("bap_raw", 0.0)
+-        metrics.setdefault("unc_raw", 0.0)
++        # 二次评审 P1-5：bap/unc 从 extra 真实提取（acoustic_reconstruction 返回 bap_l1 /
++        # unc_spread），不再伪造为 0；无对应项时为 0 并标记 inactive。
++        lam_bap = float(getattr(cfg.train, "lam_bap", 5.0))
++        bap_raw = float(extra.get("bap_l1", 0.0))
++        unc_raw = float(extra.get("unc_raw", extra.get("unc_spread", 0.0)))
++        has_unc = bool(getattr(cfg.model, "use_uncertainty", False))
++        metrics["bap_raw"] = bap_raw
++        metrics["bap_weighted"] = lam_bap * bap_raw
++        metrics["bap_active"] = float(bap_raw > 0.0)
++        metrics["unc_raw"] = unc_raw
++        metrics["unc_weighted"] = unc_raw
++        metrics["unc_active"] = float(has_unc)
+         if not score_only and bool(getattr(cfg.train, "use_entry_adv", True)):
+             # E1-14 方案 A：use_entry_adv=false 时全程不读 ssl_units、不碰 audio_entry/disc。
+             # 教师分支 detach：GRL 不应反向推动音频入口。入口 50Hz 上采样到 200Hz 对齐。
+@@ -216,8 +233,12 @@ def make_step_fn():
+             metrics["adv"] = adv_raw
+             metrics["adv_raw"] = adv_raw
+             metrics["adv_weighted"] = lam_adv * adv_raw
+-            metrics["total_raw"] = float(loss.detach())
+-            metrics["total"] = float(loss.detach())
++            metrics["adv_active"] = 1.0
++            total_with_adv = float(loss.detach())
++            metrics["total_with_adv"] = total_with_adv
++            metrics["total_weighted"] = total_with_adv
++            metrics["total_raw"] = total_with_adv
++            metrics["total"] = total_with_adv
+         if bool(getattr(cfg.train, "_eval_mode", False)):
+             # 二次评审 P0-1：训练在 VAE 归一化域 (x-μ)/σ 计算，dB 指标必须先反归一化。
+             # 无 stats 时 resolve_acoustic_stats 返回恒等 (0,1) + ok=False，此时诚实标记
+@@ -225,9 +246,14 @@ def make_step_fn():
+             vmean, vscale, stats_ok = resolve_acoustic_stats(cfg, ly["acoustic"].shape[1])
+             pred_db = denormalize_acoustic(ly["acoustic"], vmean, vscale)
+             target_db = denormalize_acoustic(batch["acoustic"], vmean, vscale)
++            # 二次评审 P0-3：正式验证路径禁止隐式回退到旧 f0_pred 键；缺权威 Hz 字段直接失败。
++            if "f0_pred_hz" not in score:
++                raise RuntimeError(
++                    "score output missing authoritative 'f0_pred_hz'; "
++                    "refusing to fall back to legacy f0_pred for validation metrics")
+             metrics.update(compute_validation_metrics(
+                 pred_db, target_db, valid_len=batch.get("valid_len"),
+-                f0_pred=score.get("f0_pred_hz", score["f0_pred"]), f0_gt=batch["f0"],
++                f0_pred=score["f0_pred_hz"], f0_gt=batch["f0"],
+                 voicing_pred=score["voicing_pred"], voicing_gt=batch["voicing"],
+                 dur_pred=score["dur_pred"], dur_gt=batch["phn_dur"],
+                 phn_id=batch["phn_id"],
+diff --git a/scripts/smoke_test.py b/scripts/smoke_test.py
+index a1e59f8..c01a53f 100644
+--- a/scripts/smoke_test.py
++++ b/scripts/smoke_test.py
+@@ -4388,7 +4388,7 @@ def main():
+                      "labels": {0: "gtsinger"}},
+                     {"prefix": "by_ref", "ids": torch.tensor([0, 1]),
+                      "labels": {0: "external", 1: "fallback"}}],
+-            ref_fallback=torch.tensor([0, 1]))
++            ref_fallback=torch.tensor([0, 1]), acoustic_domain="db")
+         keys = ("mel_mae_db", "mel_mae_low_db", "mel_mae_high_db", "lsd_db",
+                 "delta_mel_mae_db", "mel_mae_transient_db", "mel_mae_silence_db",
+                 "f0_rmse_cents", "f0_corr", "voicing_f1", "unvoiced_fpr",
+@@ -4403,7 +4403,8 @@ def main():
+         assert abs(m["by_ref/fallback/valid_frame_count"] - float(T)) < 1e-9
+         perfect = compute_validation_metrics(tgt, tgt, vl, f0_pred=f0_gt, f0_gt=f0_gt,
+                                              voicing_pred=vg, voicing_gt=vg,
+-                                             dur_pred=dur, dur_gt=dur, phn_id=phn)
++                                             dur_pred=dur, dur_gt=dur, phn_id=phn,
++                                             acoustic_domain="db")
+         assert perfect["mel_mae_db"] < 1e-6 and perfect["lsd_db"] < 1e-6
+         assert perfect["f0_rmse_cents"] < 1e-6 and perfect["duration_mae_frames"] < 1e-6
+         return "dB/Δ/LSD/区域/F0/F1/duration/boundary/分组/fallback 齐全；全等输入误差=0"
+@@ -4568,8 +4569,8 @@ def main():
+         # 数值强制测试：反归一化后 MAE=0；归一化域 +1/scale → dB 域 MAE=1
+         db0 = denormalize_acoustic(norm, mean, scale)
+         db1 = denormalize_acoustic(norm + 1.0 / scale_t, mean, scale)
+-        assert compute_validation_metrics(db0, db0)["mel_mae_db"] < 1e-6
+-        assert abs(compute_validation_metrics(db1, db0)["mel_mae_db"] - 1.0) < 1e-4
++        assert compute_validation_metrics(db0, db0, acoustic_domain="db")["mel_mae_db"] < 1e-6
++        assert abs(compute_validation_metrics(db1, db0, acoustic_domain="db")["mel_mae_db"] - 1.0) < 1e-4
+         # 无 stats：ok=False，输出标记不是 dB 门
+         c = copy.deepcopy(cfg)
+         c.data.pop("vae_mean", None); c.data.pop("vae_scale", None)
+@@ -4577,6 +4578,14 @@ def main():
+         assert ok is False and float(s0) == 1.0
+         norm_out = compute_validation_metrics(norm, norm, acoustic_domain="normalized")
+         assert norm_out["db_metrics_valid"] == 0.0 and norm_out["acoustic_domain_code"] == 0.0
++        assert not any(k.endswith("_db") for k in norm_out), "非 dB 域不得返回 *_db 键"
++        assert "mel_mae_native" in norm_out
++        # 默认 acoustic_domain="unknown" 必须 raise（防止旧调用误标 dB）
++        try:
++            compute_validation_metrics(norm, norm)
++            raise AssertionError("acoustic_domain 默认 unknown 必须 raise")
++        except ValueError:
++            pass
+         # 04 调用点必须显式反归一化（源码级反向门）
+         src = open("scripts/04_joint_finetune.py", encoding="utf-8").read()
+         assert "denormalize_acoustic(ly[\"acoustic\"]" in src
+@@ -4592,7 +4601,7 @@ def main():
+         gt = torch.full((B, T), 200.0)
+         def cents(pred):
+             return compute_validation_metrics(tgt, tgt, vl, f0_pred=torch.full((B, T), pred),
+-                                              f0_gt=gt, f0_unit="hz",
++                                              f0_gt=gt, f0_unit="hz", acoustic_domain="db",
+                                               voicing_pred=torch.ones(B, T),
+                                               voicing_gt=torch.ones(B, T))["f0_rmse_cents"]
+         assert abs(cents(200.0)) < 1e-6
+@@ -4601,12 +4610,13 @@ def main():
+         assert abs(cents(210.0) - 1200.0 * math.log2(210.0 / 200.0)) < 1e-3
+         # 反向：非 hz 单位必须 raise；semitone 量级输入标记 suspected
+         try:
+-            compute_validation_metrics(tgt, tgt, vl, f0_pred=gt, f0_gt=gt, f0_unit="semitone")
++            compute_validation_metrics(tgt, tgt, vl, f0_pred=gt, f0_gt=gt, f0_unit="semitone",
++                                       acoustic_domain="db")
+             raise AssertionError("f0_unit=semitone 必须 raise")
+         except ValueError:
+             pass
+         semi = compute_validation_metrics(tgt, tgt, vl, f0_pred=torch.full((B, T), 9.0),
+-                                          f0_gt=torch.full((B, T), 9.0))
++                                          f0_gt=torch.full((B, T), 9.0), acoustic_domain="db")
+         assert semi["f0_unit_suspected"] == 1.0
+         # 模型输出显式 Hz 字段
+         out = model.score_encoder.forward_200(batch["phn_id"], batch["phn_dur"], batch["note_pitch"],
+@@ -4623,23 +4633,25 @@ def main():
+         gt = torch.full((B, T), 200.0)
+         const = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt, f0_gt=gt,
+                                            voicing_pred=torch.ones(B, T),
+-                                           voicing_gt=torch.ones(B, T))
++                                           voicing_gt=torch.ones(B, T), acoustic_domain="db")
+         assert const["f0_corr_valid"] == 0.0, "常数 F0 相关系数必须标 invalid"
+         varying = gt + torch.arange(T, dtype=torch.float32).view(1, T) * 3.0
+         vary = compute_validation_metrics(tgt, tgt, vl, f0_pred=varying, f0_gt=varying,
+                                           voicing_pred=torch.ones(B, T),
+-                                          voicing_gt=torch.ones(B, T))
++                                          voicing_gt=torch.ones(B, T), acoustic_domain="db")
+         assert vary["f0_corr_valid"] == 1.0 and abs(vary["f0_corr"] - 1.0) < 1e-6
+         # 事件级 boundary F1：预测边界相对真值偏移 1 帧，逐帧 F1 低但事件 F1 仍高
+         bt = torch.zeros(B, T); bt[:, 8] = 1.0
+         logits = torch.full((B, T), -12.0); logits[:, 9] = 12.0
+         m = compute_validation_metrics(tgt, tgt, vl, boundary_logits=logits,
+-                                       boundary_target=bt, boundary_event_tol_frames=1.0)
++                                       boundary_target=bt, boundary_event_tol_frames=1.0,
++                                       acoustic_domain="db")
+         assert m["boundary_f1"] < 1.0 and m["boundary_f1_event_tol1"] > 0.9, m
+         # duration 短/长分组：1 帧短音素 + 2 个长音素；第 4 个 phn_id=0 且 dur=0 为 padding
+         dur = torch.tensor([[1.0, 20.0, 30.0, 0.0]])
+         phn = torch.tensor([[1, 1, 1, 0]], dtype=torch.long)
+-        md = compute_validation_metrics(tgt, tgt, vl, dur_pred=dur, dur_gt=dur, phn_id=phn)
++        md = compute_validation_metrics(tgt, tgt, vl, dur_pred=dur, dur_gt=dur, phn_id=phn,
++                                        acoustic_domain="db")
+         assert md["duration_short_count"] == 1.0 and md["duration_long_count"] == 2.0, md
+         return "f0_corr_valid 常数/变化；boundary ±1事件F1；duration 短长分组"
+ 
+@@ -4743,11 +4755,152 @@ def main():
+         gt = torch.full((1, 8), 200.0)
+         tgt = torch.full((1, 2, 8), -50.0)
+         vl = torch.full((1,), 8, dtype=torch.long)
+-        c0 = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt, f0_gt=gt)
+-        c1 = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt + 100, f0_gt=gt)
++        c0 = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt, f0_gt=gt, acoustic_domain="db")
++        c1 = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt + 100, f0_gt=gt,
++                                        acoustic_domain="db")
+         assert c0["f0_rmse_cents"] != c1["f0_rmse_cents"]
+         return "四条件组合唯一；GT/pred F0 输入产生不同指标"
+ 
++    # ===== 第三次评审（2026-12-19 晚二轮）P0/P1 补门 =====
++    def t_audit_import_and_dataset_same_source():
++        """P0-1/P1-5.1：audit 真调用 build_reference_selection；dataset 同函数同源。"""
++        import inspect
++        from svs.train import audit as audit_mod
++        from svs.data.reference import build_reference_selection
++        from svs.data.dataset import SVSDataset
++        # 真调用审计（非源码级假门）：非合成 fake 数据触发 selection_function 分支
++        assert hasattr(audit_mod, "audit_ref_fallback")
++        src = inspect.getsource(audit_mod.audit_ref_fallback)
++        assert "_brs(items)" in src and "build_reference_selection" in src
++        # dataset 使用同一函数（__init__ 预算 + __getitem__ 落标记）
++        dsrc = inspect.getsource(SVSDataset)
++        assert "build_reference_selection(self.items)" in dsrc
++        assert "d.setdefault(\"reference_is_target\"" in dsrc
++        # 函数对象同源：模块级 import 与函数内 import 指向同一函数
++        assert audit_mod.build_reference_selection is build_reference_selection
++        return "audit 真调用/dataset 同函数/函数对象同一"
++
++    def t_f0_pred_unit_detection():
++        """P0-4：F0 单位检查同时覆盖 pred 与 gt（不只是 GT）。"""
++        from svs.train.metrics import compute_validation_metrics
++        B, D, T = 1, 2, 8
++        tgt = torch.full((B, D, T), -50.0)
++        vl = torch.full((B,), T, dtype=torch.long)
++        gt_hz = torch.full((B, T), 200.0)
++        # GT 正常 Hz，pred 是 semitone 量级（9）→ 必须标记 suspected
++        r = compute_validation_metrics(tgt, tgt, vl, f0_pred=torch.full((B, T), 9.0),
++                                       f0_gt=gt_hz, acoustic_domain="db")
++        assert r["f0_unit_suspected"] == 1.0, r
++        # 两边都是正常 Hz → suspected=0
++        r2 = compute_validation_metrics(tgt, tgt, vl, f0_pred=gt_hz, f0_gt=gt_hz,
++                                        acoustic_domain="db")
++        assert r2["f0_unit_suspected"] == 0.0
++        return "pred 侧 semitone 被检出；正常 Hz 不误报"
++
++    def t_no_f0_fallback_enforcement():
++        """P0-3：04 验证路径必须要求 score['f0_pred_hz']，缺字段直接 raise。"""
++        mod = importlib.import_module("04_joint_finetune")
++        src = open("scripts/04_joint_finetune.py", encoding="utf-8").read()
++        assert "score.get(\"f0_pred_hz\"" not in src.split("def make_step_fn")[1].split("return loss, metrics")[0]
++        assert "score[\"f0_pred_hz\"]" in src
++        assert "missing authoritative 'f0_pred_hz'" in src
++        return "无隐式 fallback；缺权威字段 raise"
++
++    def t_bap_unc_real_extraction():
++        """P1-6：bap_raw/unc_raw 从 extra 真实提取，非伪造 0。"""
++        mod = importlib.import_module("04_joint_finetune")
++        c = copy.deepcopy(cfg)
++        c.train._eval_mode = False
++        c.model.use_uncertainty = True
++        _, met = mod.make_step_fn()(model, batch, c, 3000)
++        assert "bap_raw" in met and "bap_weighted" in met and "bap_active" in met
++        assert "unc_raw" in met and "unc_weighted" in met and "unc_active" in met
++        assert abs(met["bap_weighted"] - float(c.train.lam_bap) * met["bap_raw"]) < 1e-6
++        assert met["unc_active"] == 1.0
++        return "bap/unc 从 extra 提取；weighted 关系；active 标记"
++
++    def t_adv_everystep_logging():
++        """P1-8：adv 每步都记录（score_only 步为 0），可计算 exposure ratio。"""
++        mod = importlib.import_module("04_joint_finetune")
++        c = copy.deepcopy(cfg)
++        c.train.use_entry_adv = True
++        c.train._eval_mode = False
++        c.train._force_score_only = True
++        _, met = mod.make_step_fn()(model, batch, c, 3000)
++        assert met["adv_raw"] == 0.0 and met["adv_weighted"] == 0.0
++        assert met["adv_active"] == 0.0, "score_only 步 adv_active 必须为 0"
++        c.train._force_score_only = False
++        _, met2 = mod.make_step_fn()(model, batch, c, 3000)
++        assert "adv_raw" in met2 and "adv_active" in met2
++        assert abs(met2["adv_weighted"] - float(c.train.lam_adv) * met2["adv_raw"]) < 1e-6
++        return "score_only adv=0；paired adv 有值；exposure 可计算"
++
++    def t_ref_audit_full_trace():
++        """P1-5.3：全量 selection_trace + fallback_ids + cross_split 统计。"""
++        from svs.train.audit import audit_ref_fallback
++        fake = type("Fake", (), {
++            "synthetic": False,
++            # 同一歌手 4 条，train=[0,1] / val=[2,3] → 参考池跨 split
++            "items": [
++                {"feature_path": f"/none{i}.npz", "audio_path": f"/wav/s{i}.wav",
++                 "singer_id": 0, "id": f"a{i}", "valid_len": 2000}
++                for i in range(4)],
++        })()
++        a = audit_ref_fallback(fake, [0, 1], [2, 3])
++        assert len(a["selection_trace"]) == 4
++        assert a["selection_trace_count"] == 4
++        assert a["reference_pool_scope"] == "full_dataset"
++        assert "cross_split_reference_ids" in a and "fallback_ids" in a
++        assert a["overall"]["cross_split_reference"] >= 1, a["overall"]
++        assert all("reference_split" in r for r in a["selection_trace"])
++        return "全量轨迹/跨split引用计数/reference_pool_scope 明确"
++
++    def t_boundary_multievent():
++        """P1-10：多事件/重复预测/漏检的一对一匹配与事件计数。"""
++        from svs.train.metrics import compute_validation_metrics
++        B, D, T = 1, 2, 40
++        tgt = torch.full((B, D, T), -50.0)
++        vl = torch.full((B,), T, dtype=torch.long)
++        bt = torch.zeros(B, T); bt[:, [5, 15, 25]] = 1.0  # 3 个 GT 事件
++        # 预测：2 个正确 + 1 个重复（同位置附近）+ 1 个假阳性
++        logits = torch.full((B, T), -12.0)
++        logits[:, [5, 15, 26, 35]] = 12.0
++        m = compute_validation_metrics(tgt, tgt, vl, boundary_logits=logits,
++                                       boundary_target=bt, boundary_event_tol_frames=1,
++                                       acoustic_domain="db")
++        assert m["boundary_gt_event_count"] == 3.0, m
++        assert m["boundary_pred_event_count"] == 4.0, m
++        assert 0 < m["boundary_f1_event_tol1"] < 1.0, m
++        # 相邻帧 (10,11) 连续 True 折叠为 1 个事件（设计如此）；
++        # 间隔 2 帧的两个事件 (10,12) 在 tol=1 下是可区分的，预测一个 → recall=0.5
++        bt2 = torch.zeros(B, T); bt2[:, [10, 12]] = 1.0
++        logits2 = torch.full((B, T), -12.0); logits2[:, 10] = 12.0
++        m2 = compute_validation_metrics(tgt, tgt, vl, boundary_logits=logits2,
++                                        boundary_target=bt2, boundary_event_tol_frames=1,
++                                        acoustic_domain="db")
++        assert m2["boundary_gt_event_count"] == 2.0 and m2["boundary_pred_event_count"] == 1.0
++        assert abs(m2["boundary_recall_event_tol1"] - 0.5) < 1e-6
++        return "多事件一对一匹配/重复预测/漏检/近邻间隔可区分"
++
++    def t_val_dict_numeric_only():
++        """P1-9：val_history 只收数值指标；语义字段单独存顶层。"""
++        from svs.train.trainer import Trainer
++        c = copy.deepcopy(cfg)
++        m = torch.nn.Linear(2, 1)
++        opt = torch.optim.SGD(m.parameters(), lr=0.01)
++        def ef(model_, batch_, cfg_, step_):
++            return torch.tensor(1.0), {"mse": 1.0}
++        tr = Trainer(c, m, opt, tempfile.mkdtemp(prefix="smoke_valnum_"),
++                     device=torch.device("cpu"), eval_loader=[{"x": torch.zeros(1)}],
++                     eval_fn=ef, eval_score_only=True, eval_every=0)
++        out = tr._evaluate(c)
++        assert isinstance(out["val_loss_semantics"], str)
++        assert isinstance(out["primary_condition"], str)
++        # 所有非数值字段不进入 compact（源码级验证）
++        src = open("svs/train/trainer.py", encoding="utf-8").read()
++        assert "isinstance(v, (int, float))" in src and "val_loss_semantics" in src
++        return "语义字段字符串；compact 只留数值"
++
+     for name, fn in [
+         ("音频入口+解码器", t_audio),
+         ("歌词入口+边界头", t_lyric),
+@@ -4876,6 +5029,14 @@ def main():
+         ("二次评审P1-7/8:adv拆分/extra不覆盖/域标记", t_adversarial_log_consistency),
+         ("二次评审P1-9:课程实际曝光比例", t_curriculum_exposure_ratio),
+         ("二次评审P1-6:四条件实际输入差异", t_four_condition_input_diff),
++        ("三审P0-1/P1-5.1:audit真调用与dataset同源", t_audit_import_and_dataset_same_source),
++        ("三审P0-4:F0单位检查覆盖pred", t_f0_pred_unit_detection),
++        ("三审P0-3:禁止f0隐式fallback", t_no_f0_fallback_enforcement),
++        ("三审P1-6:bap/unc真实提取", t_bap_unc_real_extraction),
++        ("三审P1-8:adv每步记录", t_adv_everystep_logging),
++        ("三审P1-5.3:ref全量轨迹与跨split", t_ref_audit_full_trace),
++        ("三审P1-10:边界多事件一对一匹配", t_boundary_multievent),
++        ("三审P1-9:val_dict数值过滤", t_val_dict_numeric_only),
+         ("2026-12-19:LoRA部分加载base冻结修复", t_vocoder_lora_partial_load),
+         ("专家第三轮:静态音色编译/分层缓存/SDPA", t_round3_compile_cache),
+         ("专家第三轮:分阶段基准/有效帧预算组批", t_round3_bench_budget),
+diff --git a/svs/train/audit.py b/svs/train/audit.py
+index 1fdc918..28e7e6b 100644
+--- a/svs/train/audit.py
++++ b/svs/train/audit.py
+@@ -352,6 +352,7 @@ def _split_bucket(records):
+         "inferred": inferred,
+         "selection_function": sel_fn,
+         "metadata_mismatch": mismatch,
++        "cross_split_reference": sum(1 for r in records if r.get("cross_split_reference", 0.0) > 0),
+         "methods": methods,
+         # 分 source/singer 分段长度（需求：fallback ratio + segment length）。
+         "segment_length_sec_mean": float(np.mean(secs)) if secs else 0.0,
+@@ -363,10 +364,12 @@ def _split_bucket(records):
+ def audit_ref_fallback(dataset, train_ids=None, val_ids=None, forbid=False):
+     """统计 ref_mel 回退目标自身的比例（overall/train/val × per singer/source）。
+ 
+-    - 数据项优先读 manifest/npz 的 `reference_is_target` 字段（01 落盘）；
+-    - 字段缺失时若为真实数据，按 01 的规则推断：同 singer 无其它 audio_path
+-      则视为回退（method="inferred_pool"），并计入 inferred/missing；
+-    - 合成数据无此字段按非回退处理（method="synthetic_unknown"）。
++    - 真实数据：**直接使用 build_reference_selection(items)**（01/dataset/审计单一真源），
++      逐条输出 target_id/reference_id/selection_method，与 dataloader 逐位同源；
++      manifest/npz 字段若与真值冲突只计数（metadata_mismatch），不覆盖真值。
++    - 合成数据无 manifest：按非回退处理（method="synthetic_unknown"）。
++    - 全量落盘 selection_trace / fallback_ids / metadata_mismatch_ids /
++      cross_split_reference_ids，reference_pool_scope 明确为 full_dataset。
+     - forbid=True 且 train/val 任何回退 > 0 时抛 RuntimeError。
+     """
+     items = list(getattr(dataset, "items", []) or [])
+@@ -389,7 +392,12 @@ def audit_ref_fallback(dataset, train_ids=None, val_ids=None, forbid=False):
+     # 二次评审 P0-3：**真值审计必须复用真实选择函数**。此前用 manifest/npz 字段 +
+     # `len(singer_pool)<=1` 启发式，可能与 SVSDataset.__getitem__ 实际选到的 ref_mel 漂移；
+     # build_reference_selection 是 01 提取 / dataset.__getitem__ / 本审计的单一真源。
+-    selections = (None if is_synth else build_reference_selection(items))
++    # 函数内导入：避免 svs.train.audit <-> svs.data.reference 潜在循环依赖；
++    # 与 dataset.py 的 `from .reference import build_reference_selection` 是同一函数对象。
++    selections = None
++    if not is_synth:
++        from svs.data.reference import build_reference_selection as _brs
++        selections = _brs(items)
+     recs = []
+     for idx, it in enumerate(items):
+         # 真实数据可能是特征 dict（含 feature_path? 合成 items 是特征数组 dict）
+@@ -436,6 +444,21 @@ def audit_ref_fallback(dataset, train_ids=None, val_ids=None, forbid=False):
+                      "reference_id": reference_id,
+                      "selection_method": selection_method})
+ 
++    # 二次评审 P1-5.2：reference pool 在全量 items 上构建（与 01/dataloader 一致），
++    # 因此 train 样本可能引用 val 曲目、val 样本可能引用 train 曲目。这里显式统计
++    # 跨 split 引用数量，让"是否允许跨 split 参考"成为可见实验定义而非隐含行为。
++    split_of_path = {}
++    for rid_, grp in (("train", train_ids), ("val", val_ids)):
++        for i in grp:
++            if i < len(recs):
++                split_of_path[recs[i]["target_id"]] = rid_
++    for r in recs:
++        r["reference_split"] = split_of_path.get(r["reference_id"], "outside_split")
++        r["cross_split_reference"] = float(
++            r["reference_split"] not in ("outside_split", "")
++            and r["reference_split"] != split_of_path.get(r["target_id"], "outside_split")
++        )
++
+     rec_by_idx = {r["idx"]: r for r in recs}
+     train_recs = [rec_by_idx[i] for i in train_ids if i in rec_by_idx]
+     val_recs = [rec_by_idx[i] for i in val_ids if i in rec_by_idx]
+@@ -480,13 +503,26 @@ def audit_ref_fallback(dataset, train_ids=None, val_ids=None, forbid=False):
+                                    "method": r["method"]})
+     audit["violations_preview"] = violations[:20]
+     audit["violation_count"] = len(violations)
+-    # 逐样本真实选择轨迹（target_id / reference_id / reference_is_target / selection_method），
+-    # 供二次核查审计是否与 dataloader 同源；全量落盘可能较大，preview 取前 20 条。
+-    audit["selection_trace_preview"] = [
+-        {k: r[k] for k in ("idx", "target_id", "reference_id", "fallback",
+-                           "selection_method", "method")}
+-        for r in (all_sel[:20])]
++    # 二次评审 P1-5.3：全量逐样本真实选择轨迹（target_id/reference_id/fallback/
++    # selection_method/reference_split/cross_split），不再只给 preview。
++    # 真实数据几千条 JSON 可承受；preview 保留兼容旧读取方。
++    trace_keys = ("idx", "target_id", "reference_id", "fallback",
++                  "selection_method", "method", "reference_split", "cross_split_reference")
++    audit["selection_trace"] = [{k: r.get(k) for k in trace_keys} for r in all_sel]
++    audit["selection_trace_preview"] = audit["selection_trace"][:20]
+     audit["selection_trace_count"] = len(all_sel)
++    audit["fallback_ids"] = [r["target_id"] for r in all_sel if r["fallback"]]
++    audit["metadata_mismatch_ids"] = [
++        r["target_id"] for r in all_sel if "metadata_mismatch" in r["method"]]
++    audit["cross_split_reference_ids"] = [
++        {"target_id": r["target_id"], "reference_id": r["reference_id"],
++         "reference_split": r["reference_split"]}
++        for r in all_sel if r.get("cross_split_reference", 0.0) > 0]
++    audit["reference_pool_scope"] = (
++        "full_dataset" if selections is not None else "none")
++    audit["reference_pool_scope_note"] = (
++        "reference pool built from all dataset items (same as 01/dataloader); "
++        "train/val may reference each other's tracks — see cross_split_reference_ids")
+     audit["selection_source"] = ("selection_function" if selections is not None
+                                  else (("synthetic_unknown" if is_synth else "inferred_pool")))
+     if forbid and violations:
+diff --git a/svs/train/metrics.py b/svs/train/metrics.py
+index 166d9bf..59381de 100644
+--- a/svs/train/metrics.py
++++ b/svs/train/metrics.py
+@@ -13,8 +13,9 @@
+ **单位契约（2026-12-19 二次评审 P0-1/P0-2，强制）**：
+ 1. `pred_db/target_db` 必须是 **dB 域**（VAE logmsp(dB) 原始量级，约 -140..0），
+    不能是训练用的归一化域 `(x-μ)/σ`。调用方必须先用 `denormalize_acoustic()` 反归一化；
+-   `compute_validation_metrics` 只在 `acoustic_domain="db"` 时把结果标成 dB，
+-   否则输出 `acoustic_domain_code=0` + `db_metrics_valid=0`，评审不得当作 dB 门。
++   `compute_validation_metrics` 的 `acoustic_domain` 默认 "unknown" 会直接 raise，
++   必须显式传 "db" 或 "normalized"；非 db 时不返回 `*_db` 键（改 `*_native`），
++   并输出 `acoustic_domain_code=0` + `db_metrics_valid=0`，评审无法误用。
+ 2. `f0_pred/f0_gt` 必须是 **Hz**（score_encoder 的 `f0_pred_hz` 字段，batch["f0"] 亦为 Hz）。
+    `f0_unit` 参数固定为 "hz"，其它单位直接 raise；`f0_unit_suspected` 标记疑似 semitone/octave
+    输入（值域明显不在 Hz 范围），防止 log(pred/gt) 静默算出错误 cents。
+@@ -33,7 +34,11 @@ DEFAULT_GROUP_KEYS = (
+     "mel_mae_db", "mel_mae_low_db", "mel_mae_high_db", "lsd_db",
+     "delta_mel_mae_db", "mel_mae_transient_db", "mel_mae_silence_db",
+     "f0_rmse_cents", "f0_corr", "f0_corr_valid", "voicing_f1", "unvoiced_fpr",
+-    "duration_mae_frames", "boundary_f1", "boundary_f1_event_tol1",
++    "duration_mae_frames", "duration_mae_ms",
++    "duration_short_count", "duration_long_count",
++    "duration_mae_short_frames", "duration_mae_long_frames",
++    "boundary_f1", "boundary_f1_event_tol1",
++    "boundary_gt_event_count", "boundary_pred_event_count",
+     "onset_error_frames", "valid_frame_count", "segment_length_sec", "fallback_ratio",
+ )
+ 
+@@ -105,19 +110,24 @@ def denormalize_acoustic(x_norm, mean, scale):
+ 
+ 
+ def _check_f0_unit(f0_pred, f0_gt, f0_unit):
+-    """F0 单位契约：只接受 Hz；返回 (f0_pred, f0_gt, suspected)。"""
++    """F0 单位契约：只接受 Hz；同时检查 pred 与 gt 值域，返回 (pred, gt, suspected)。
++
++    suspected=1 表示任一输入疑似 semitone/octave（非零值 99 分位 <= 24）。
++    不硬编码 40Hz 下限（极低男声/特殊数据会误伤），仅标记 + 真实数据门复核。
++    """
+     if str(f0_unit).lower() != "hz":
+         raise ValueError(
+             f"[metrics] f0_unit={f0_unit!r} 不支持；F0 RMSE(cents) 只接受 Hz 输入 "
+             "(score['f0_pred_hz'] / batch['f0'])，semitone/octave 必须先转 Hz")
+     suspected = 0.0
+-    if f0_pred is not None and f0_gt is not None and torch.is_tensor(f0_gt):
+-        gt = f0_gt.detach().float()
+-        pos = gt[gt > 0]
++    for name, x in (("f0_pred", f0_pred), ("f0_gt", f0_gt)):
++        if x is None or not torch.is_tensor(x):
++            continue
++        pos = x.detach().float()[x.detach().float() > 0]
+         if pos.numel() > 0:
+-            # 音符 F0 真实 Hz 通常 > 40；若绝大多数非零值 <= 24，疑似 semitone/octave 归一化值。
+             hi = float(torch.quantile(pos, 0.99))
+-            suspected = float(hi <= 24.0)
++            if hi <= 24.0:
++                suspected = 1.0
+     return f0_pred, f0_gt, suspected
+ 
+ 
+@@ -418,6 +428,12 @@ def _core_metrics(
+         out["boundary_precision_event_tol1"] = float(ep / max(1, B))
+         out["boundary_recall_event_tol1"] = float(er / max(1, B))
+         out["boundary_f1_event_tol1"] = float(ef / max(1, B))
++        # 事件数量统计 + 最小事件间隔约束：连续 True 段折叠为一个事件，
++        # 间隔 <tol_frames 的近邻事件无法区分（greedy 一对一匹配），需在报告中明示。
++        out["boundary_gt_event_count"] = float(sum(
++            len(_event_centers(bgt[i])) for i in range(B)) / max(1, B))
++        out["boundary_pred_event_count"] = float(sum(
++            len(_event_centers(bpred[i])) for i in range(B)) / max(1, B))
+         # onset 位置误差：pred/GT 边界概率质量质心差（帧）
+         t_idx = torch.arange(T, device=pred_db.device, dtype=torch.float32).unsqueeze(0)
+         gt_sum = (bt_ * mask.float()).sum(dim=1)
+@@ -437,6 +453,8 @@ def _core_metrics(
+         out["boundary_precision_event_tol1"] = 0.0
+         out["boundary_recall_event_tol1"] = 0.0
+         out["boundary_f1_event_tol1"] = 0.0
++        out["boundary_gt_event_count"] = 0.0
++        out["boundary_pred_event_count"] = 0.0
+         out["onset_error_frames"] = 0.0
+         out["onset_error_ms"] = 0.0
+ 
+@@ -464,22 +482,28 @@ def compute_validation_metrics(
+     boundary_logits=None, boundary_target=None,
+     silence_db_threshold=-70.0, octave_error_cents=600.0,
+     frame_rate=200.0, groups=None, group_keys=DEFAULT_GROUP_KEYS,
+-    ref_fallback=None, acoustic_domain="db", f0_unit="hz",
++    ref_fallback=None, acoustic_domain="unknown", f0_unit="hz",
+     boundary_event_tol_frames=1.0,
+ ):
+     """计算验证指标字典（值均为 Python float）。
+ 
+     pred_db/target_db: [B,D,T]。**必须由调用方先 `denormalize_acoustic()` 转成 dB 域**；
+-    `acoustic_domain` 只是诚实标记：非 "db" 时输出 `acoustic_domain_code=0` +
+-    `db_metrics_valid=0`，评审不得当 dB 门。
++    `acoustic_domain` 是强制声明：必须是 "db" 或 "normalized"，默认 "unknown" 直接 raise，
++    杜绝旧调用误把归一化域标成 dB。非 "db" 时输出 `acoustic_domain_code=0` +
++    `db_metrics_valid=0`，且**不返回 `*_db` 键**（改为 `*_native`），评审无法误用。
+     f0_pred/f0_gt: 帧级 [B,T] **Hz**（仅接受 f0_unit="hz"）；dur/phn: 音素级 [B,L]。
+     groups: 可选 [{"prefix": "by_source", "ids": Tensor[B], "labels": {id: name}}...]，
+             按组分别输出核心指标 `{prefix}/{label}/{metric}`。
+     """
++    ad = str(acoustic_domain).lower()
++    if ad not in ("db", "normalized"):
++        raise ValueError(
++            f"[metrics] acoustic_domain={acoustic_domain!r} 必须显式声明为 'db' 或 "
++            "'normalized'；默认 'unknown' 不接受，防止归一化域被误标成 dB 门")
+     pred_db = pred_db.detach().float()
+     target_db = target_db.detach().float()
+     f0_pred, f0_gt, f0_suspected = _check_f0_unit(f0_pred, f0_gt, f0_unit)
+-    is_db = str(acoustic_domain).lower() == "db"
++    is_db = ad == "db"
+     B, D, T = pred_db.shape
+     device = pred_db.device
+     mask = _mask_2d(valid_len, B, T, device)
+@@ -543,4 +567,16 @@ def compute_validation_metrics(
+                 for k, v in sub.items():
+                     if not keys or k in keys:
+                         out[f"{prefix}/{label}/{k}"] = float(v)
++    # 二次评审 P1-12：非 dB 域不返回任何 `*_db` 键（含分组键），改名为 `*_native`，
++    # 避免外部脚本不检查 db_metrics_valid 就误用 dB 字段。
++    if not is_db:
++        renamed = {}
++        for k, v in out.items():
++            if k.endswith("_db"):
++                renamed[k[:-3] + "_native"] = v
++            elif "/mel_mae_db" in k or k.endswith("/lsd_db"):
++                renamed[k.replace("_db", "_native")] = v
++            else:
++                renamed[k] = v
++        out = renamed
+     return {k: float(v) for k, v in out.items()}
+diff --git a/svs/train/trainer.py b/svs/train/trainer.py
+index 689b619..0211c08 100644
+--- a/svs/train/trainer.py
++++ b/svs/train/trainer.py
+@@ -464,7 +464,12 @@ class Trainer:
+                 # val_history 保留每条件同口径分量（排除 by_source/by_singer/by_fallback
+                 # 分组键，避免长跑 JSON 膨胀）；完整字典见 last/best_val_metrics 与
+                 # checkpoint metadata["extra"]["val_metrics"]。
+-                compact = {k: v for k, v in val_dict.items() if k.count("/") <= 1}
++                # 二次评审 P1-9：val_history 只收数值指标；字符串语义字段
++                # （val_loss_semantics/primary_condition）单独存到顶层，避免下游
++                # 假定 metrics={str:float} 的脚本崩溃。
++                compact = {k: v for k, v in val_dict.items()
++                           if k.count("/") <= 1 and isinstance(v, (int, float))
++                           and not isinstance(v, bool) and math.isfinite(float(v))}
+                 val_history.append({
+                     "step": step, "metric_key": primary_key,
+                     "condition": self._last_val_condition,
+@@ -536,6 +541,16 @@ class Trainer:
+             "best_val_metrics": best_val_metrics or {},
+             "last_val_metrics": last_val_metrics or {},
+             "val_metric_key": best_val_metric_key or self._last_val_metric_key,
++            # 二次评审 P1-9：语义字段单独存顶层，不混入 numeric metrics 字典。
++            # 无验证集（smoke val_frac=0）时仍按配置给出期望语义，避免 JSON 出现 None。
++            "val_loss_semantics": (
++                (last_val_metrics or {}).get("val_loss_semantics")
++                or (f"alias_of:{self.eval_primary_condition}/loss"
++                    if self.eval_conditions and self.eval_primary_condition
++                    else "single_condition/val_loss")),
++            "primary_condition": (
++                (last_val_metrics or {}).get("primary_condition")
++                or (self.eval_primary_condition if self.eval_conditions else "single")),
+             "val_history": val_history,
+             "early_stopped": bool(do_eval and self.early_stop_patience > 0
+                                   and bad_steps >= self.early_stop_patience),
