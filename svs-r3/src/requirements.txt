@@ -1,0 +1,14 @@
+torch>=2.1
+torchaudio>=2.1
+numpy>=1.24
+scipy>=1.10
+soundfile>=0.12
+PyYAML>=6.0
+tqdm>=4.65
+matplotlib>=3.7
+pyworld>=0.3.0        # A 路线：WORLD mcep+bap 物理特征提取（需 C++ 编译环境）
+librosa>=0.10         # VAE-SiFiGAN 声码器后端：80维 log-mel(dB) 特征提取
+mido>=1.3             # scripts/18_convert_align.py：私仓 .mid 读取分配逐音素音高
+# 注：pyworld 包自身 import pkg_resources；setuptools>=81 移除了它。本项目 vendored 的
+# VAE-SiFiGAN 源码并不使用 pkg_resources，故不为此全局锁 setuptools。若目标环境装了
+# setuptools>=81 且 pyworld 导入失败，可按需单独安装 `setuptools<81`（可选，非主依赖）。

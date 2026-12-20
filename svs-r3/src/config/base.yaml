@@ -1,0 +1,282 @@
+# 双入口 / 双时间尺度 / 显式 F0 非自回归歌声合成 — 主配置
+# 所有尺寸都可通过 --config 覆盖；smoke 测试使用 config/smoke.yaml
+
+audio:
+  sample_rate: 24000
+  hop_length: 120            # 24000/120 = 200 Hz mel 帧率
+  n_fft: 1024
+  win_length: 1024
+  n_mels: 80
+  mel_fmin: 0.0
+  mel_fmax: 12000.0
+
+# 第五轮专家建议 P0-2：数据口径由 scripts/report_manifest_stats.py 实测，标称名不当实测值。
+dataset:
+  nominal_route_name: full
+  route_name_basis: "main route; actual hours measured by report_manifest_stats.py"
+model:
+  # 声学侧直接输出 80 维 log-mel(dB)（VAE-SiFiGAN 原生输入域），200 Hz。
+  # mcep/bap 仅作为审计与控制反演标签保留在数据集字段里，不再进重建目标。
+  feat_dim: 80               # = audio.n_mels，VAE-SiFiGAN 的 80 维 logmsp(dB)
+  mcep_dim: 80               # 兼容旧损失接口：bap_dim=0 时 mcep_dim=feat_dim 即纯 mel L1
+  bap_dim: 0                 # mel 域无 bap 分组
+  # 审计/控制反演专用维度，独立于上面的重建维度：mcep/bap 仅作审计标签与控制
+  # 反演输入，不进重建损失。control_inversion 的亮度取 mcep[25:40]、气声取 bap 均值，
+  # 必须用 WORLD 原生 40/3 维语义，不能随 feat_dim=80/bap_dim=0 漂移。
+  audit_mcep_dim: 40         # WORLD mcep 阶数（仅审计/控制反演）
+  audit_bap_dim: 3           # WORLD bap 维度（仅审计/控制反演）
+  d_model: 192               # 乐谱 Transformer 宽 (192-256)
+  score_layers: 4
+  score_heads: 4
+  score_ffn: 512
+  score_dropout: 0.1
+  attention_type: local_bidirectional  # full | local_bidirectional（第四轮架构定型）
+  local_radius: [6, 8, 8, 10]        # 每层单侧音素半径（不足按层数截取/补齐）
+  use_abs_pos_emb: false             # 局部注意力用相对位置偏置，不用全曲绝对序号
+
+  low_rate: 50               # legacy：旧 50Hz 主干帧率；主路径已全量 200Hz（§8.8），仅旧 ckpt/迁移工具保留
+  ds_factor: 4               # 200 / 50
+  dur_init_frames: 25        # 审查 P0-2：dur_head bias 初始化目标（50Hz 帧=500ms，×ds=100 帧@200Hz）
+  n_resblocks: 6             # 200Hz 主干 1D 残差卷积块数（用户拍板全量 200Hz；旧 50Hz 主干为 legacy）
+  res_kernel: 5
+  res_dropout: 0.1
+
+  high_rate: 200             # 高速支路 200 Hz
+  high_dim: 128
+  high_layers: 3             # 首版不加宽，深度作为消融项
+  high_kernel: 5
+
+  bn_dim: 64                 # 音频入口窄瓶颈
+  entry_proj_layers: 2       # 各入口独立低层投影 2-3 层
+  dec_dim: 192               # 共享层通道数（入口投影输出维度；200Hz 主干/高速支路共用，legacy 50Hz 路径同宽）
+  spk_dim: 256               # 音色编码器输出维度（方案§2 拍板 256；旧占位为 64）
+  spk_enc_channels: 128      # SelfSupervisedSpeakerEncoder 骨干通道数（ECAPA 风格）
+  control_dim: 6             # 高层风格控制维度（清单第 1 步：tension/breath/bright/vib_d/vib_r/energy）
+  boundary_radius: 1         # 音素边界窗口，单位=50Hz 帧（±1 帧 = ±20ms）；200Hz 标签端统一 ×ds_factor=4
+  # 严格模式 F0 表达幅度（专家建议 2026-12-16）：
+  # f0_mode: strict(0) | assisted(±25 cents，默认) | natural(±50 cents)。
+  # 也兼容旧字段 f0_expr_scale（=cents*ln2/1200；旧 0.12≈207c 权限过大已弃用）。
+  f0_mode: assisted
+  f0_expr_scale: 0.0145
+  use_uncertainty: false     # 不确定度头默认关闭（Step5 检查后再定）
+  use_style_condition: false # tension 学习式 FiLM 控制层（ControlNet 式零初始化）；Step6 训练后再开
+  style_hidden: 32           # StyleCondition 的 film MLP 隐宽
+  use_frame_condition: true  # 硬音素身份/前后音素/位置/事件/时间基帧条件（专家建议）
+  use_short_loss: true       # 短时辅助头：分带能量/RMS/谱通量（专家建议）
+  speaker_inject_at_low_block: 4  # 1-based：此前 low block 不注入 Speaker FiLM
+  use_timbre_adapter: true   # 高支路弱音色残差 Adapter（第四轮：低秩/零门控/可独立训练）
+  timbre_hidden: 96
+  timbre_rank: 8
+  use_diffusion: false       # 推理端绝不启用残差扩散（仅策略标记，模型不读）
+
+vocoder:
+  # VAE-SiFiGAN（github.com/zodiac-18/VAE-SiFiGAN，MIT，20.68M 预训练）：
+  # 80 维 log-mel(dB) -> PosteriorEncoder -> 30 维 latent -> SiFiGAN decoder(sine(cf0), z, d)。
+  # sifigan/legacy 后端保留兼容，但当前默认走 vae_sifigan（声学输出为 80 维 mel）。
+  arch: vae_sifigan            # vae_sifigan(当前) | sifigan(官方旧) | legacy(自研，保留兼容)
+  frozen: true                 # 专家建议 2026-12-16：第一版完全冻结 VAE-SiFiGAN（07 默认跳过；--unfreeze 才训）
+  vae_checkpoint: pretrained/vaesifigan/vaesifigan.pkl  # 相对仓库根；wrapper 会解析/abs 展开
+  sample_rate: 24000
+  hop_length: 120
+  n_mels: 80                   # = model.feat_dim：VAE-SiFiGAN 的 80 维 logmsp(dB) 输入域
+  in_channels: 80              # VAE 输入 80 维 mel（旧 sifigan 后端仍可用 43 维覆盖）
+  upsample_rates: [5, 4, 3, 2]  # 5*4*3*2 = 120 = hop_length
+  upsample_kernel_sizes: [10, 8, 6, 4]
+  channels: 512                # 官方 checkpoint 实测：11,303,652 参数，sn.upsamples.0.1.weight_v=(512,256,10)
+  source_channels: 512         # 兼容旧配置字段；官方无独立 source_channels 开关，必须等于 channels 才能加载权重
+  kernel_size: 7
+  source_dilations: [[1], [1, 2], [1, 2, 4], [1, 2, 4, 8]]   # 官方 AdaptiveResidualBlock
+  filter_dilations: [[1, 3, 5], [1, 3, 5], [1, 3, 5], [1, 3, 5]]
+  filter_kernel_sizes: [3, 5, 7]
+  base_channels: 77            # legacy 自研声码器专用
+  dense_factors: [0.5, 1.0, 4.0, 8.0]  # 官方 data config: 逐层 pitch-dependent dilation 因子
+  sine_amp: 0.1                # 官方 SignalGenerator sine_amp
+  harmonic_num: 8
+  noise_std: 0.003             # 官方 SignalGenerator noise_amp
+  # 预训练权重路径。vae_sifigan 走 vae_checkpoint（构造时自动加载），此字段仅旧 sifigan 后端使用。
+  pretrained: null             # 旧官方 SiFi-GAN 权重路径已迁移到 vae_checkpoint
+  first_layer_reinit: true
+  # 以下 LoRA 配置仅对 sifigan/legacy 后端生效；VAE-SiFiGAN 后端 wrapper 不消费。
+  # 死配置（有意为之，审查 P2-7）：保留只为旧后端兼容，VAE 路径全量微调 encoder/decoder，
+  # 不从这些字段读值。真正启用 LoRA 需切到 arch=sifigan/legacy。
+  use_lora: true
+  lora_rank: 8
+  lora_alpha: 16.0
+  lora_targets: ["fn.blocks.9.convs1", "fn.blocks.10.convs1", "fn.blocks.11.convs1", "fn.output_conv"]
+
+discriminator:
+  # UnivNet 多分辨率 + 多周期判别器（保留，不替换为官方判别器）
+  type: univnet
+  pretrained: null             # 可选：官方 checkpoint 判别器权重；结构不同，加载失败会被忽略
+  periods: [2, 3, 5, 7, 11]
+  fft_sizes: [1024, 2048, 512]
+  hop_sizes: [120, 240, 50]
+  win_lengths: [600, 1200, 240]
+  channels: 32
+
+train:
+  seed: 1234
+  batch_size: 8
+  lr: 1.0e-4                 # 声学侧 AdamW 主 LR（02/03/04/05）；声码器 07 走 voc_lr_source/filter
+  weight_decay: 0.01         # 仅声学侧 AdamW 生效；07 声码器 Adam 硬编码 wd=0，不读本字段
+  # FINAL_PLAN §7.2：声学侧 linear warmup + cosine（07 声码器有自己的 CosineAnnealingLR）
+  lr_schedule: cosine        # cosine | none（none=常数 LR）
+  warmup_steps: 1500         # linear warmup 步数（1–2k 区间）
+  min_lr_ratio: 0.1          # cosine 末端 LR 下限比例
+  # FINAL_PLAN §7.2：验证早停 + best ckpt + 滚动存档；§7.3 save_every 200→2000 + keep-last-k
+  val_frac: 0.1              # 尾部切分验证集比例（0=关闭）
+  val_split_mode: track      # 验证集切分：track=曲目级留出（默认）；singer=歌手级留出（zero-shot 泛化证据，第八轮 C14）
+  eval_every: 1000           # 每 N 步验证一次
+  early_stop_patience: 8     # 验证连续 N 次不改善即早停（0=关闭）
+  eval_use_pred_dur: true    # 验证强制用预测时长（部署同构）；false 则用真值时长 teacher-forced
+  keep_last_k: 3             # 仅保留最近 k 个 step_*.pt
+  max_steps: 100000          # 批3：真实微调 100k+（smoke 用 --steps 覆盖为个位数）
+  log_every: 20
+  save_every: 2000           # 原 200 → 2000（配合 keep_last_k）
+  grad_clip: 1.0
+  amp: false                 # CPU smoke 必关；GPU 可开
+  amp_dtype: bf16            # bf16 无需 GradScaler；fp16 自动启用
+  grad_accum: 1              # 梯度累积步数
+  # 07 声码器微调协议（FINAL_PLAN 3.1 / R4）
+  # 批3：VAE-SiFiGAN 的 PosteriorEncoder 是 mel→latent 编码器（非官方 source net），
+  # 锁 1e-5 会妨碍声学域适配；改为 decoder 的 0.5×（审查 A5）。旧 sifigan 后端语义不变。
+  voc_lr_source: 5.0e-5      # encoder/源网：decoder LR 的 0.5×
+  voc_lr_filter: 1.0e-4      # decoder/滤波网：适配目标音色
+  voc_ema_decay: 0.999       # 生成器 EMA
+  voc_grad_norm: 10          # G/D 均按此裁剪
+  voc_lam_mel: 45.0          # 归一化 log-mel(dB) L1（批3，口径对齐 vendored）
+  voc_lam_residual: 0.0      # 源正则：VAE 激励不应平坦，与预训练先验冲突 → 关闭（批3 P1-2）
+  voc_lam_adv: 1.0           # LSGAN(MSE)
+  voc_lam_kl: 0.01           # VAE 重参数采样 KL-to-prior 锚定（审查代码#2，防 logs 分支漂移；0 关闭）
+  # 批1 P0-3：声码器损失按 valid_len 裁剪 + 卷积感受野保护带（帧数，×hop 得样本）。
+  # 0=关闭保护带（默认，保持现有行为/smoke 逐位不变）；>0 时末尾 guard*hop 个样本不进损失。
+  # 真实训练建议按声码器 decoder 实际感受野开启（VAE-SiFiGAN 膨胀残差块感受野较大，
+  # 末尾若干帧依赖 padding，会污染 mel/对抗损失）；值 = decoder 感受野帧数的一半左右，
+  # 需对所用 checkpoint 实测后设定。smoke/合成数据保持 0。
+  voc_rf_guard: 0
+  # Stage-J pred-mel 微调（vae_vocoder 文档）：声码器条件 mel 中预测 mel 的混合比。
+  # 0=全 GT（旧行为）；1=全用声学模型预测 mel（弥合 train/infer 分布 gap）；
+  # 中间值=线性混合。声学模型前向冻结/eval，只训声码器。
+  voc_pred_mel_mix: 0.0
+  gt_f0_start: 1.0           # Step3 真值 F0 概率起始
+  gt_f0_end: 0.0             # 逐步过渡到预测 F0
+  gt_phn_start: 1.0
+  gt_phn_end: 0.0
+  # 2026-12-19 实验 1：条件课程按绝对步数连续概率（不再用 total//4 硬阈值；
+  # 旧 gt_f0_start/gt_phn_start 仅在没有新键时作为回退兼容）。
+  curriculum_pred_f0_start: 500
+  curriculum_pred_f0_ramp: 1500      # 500→2000: p_pred_f0 0→1
+  curriculum_pred_dur_start: 1000
+  curriculum_pred_dur_ramp: 2000     # 1000→3000: p_pred_dur 0→1
+  curriculum_score_only_start: 1500
+  curriculum_score_only_ramp: 3000   # 1500→4500: p_score_only 0→0.33
+  curriculum_score_only_max: 0.33
+  eval_four_conditions: true         # 验证 GT/pred dur × GT/pred F0 四组合
+  eval_primary_condition: gt_dur_pred_f0  # early-stop/best 绑定的主条件
+  audit_params: true                 # 启动时打印+保存 trainable/frozen/LoRA/reinit 审计
+  grl_alpha: 0.1             # 入口判别器梯度反转系数
+  lam_adv: 0.3               # 对抗损失权重
+  use_entry_adv: true        # 入口 GRL 教师分支开关（E1-14）：主路线 true；15h lyric-only 路线 false
+  lam_bnd: 1.0               # 边界分类头权重
+  lam_ssl: 0.3               # SSL 池化辅助损失权重
+  lam_f0: 0.5                # 旧兼容键：无新键时拆成 0.5/0.5/0.05
+  lam_pitch: 0.5
+  lam_voicing: 0.5
+  lam_duration: 0.05
+  loss_variant: full         # A/l1 | B/l1_delta | C/l1_short | D/full
+  lam_unc: 0.1
+  # Step6（06b_train_controls.py）tension FiLM 训练：对比项鼓励"用 tension 比不用更好"
+  tension_margin: 0.01
+  lam_tension_contrast: 1.0
+  # §2 自监督音色编码器（01d_train_speaker.py）：AAM + SupCon + EMA 自蒸馏
+  spk_lam_aam: 1.0
+  spk_lam_supcon: 0.5
+  spk_lam_ema: 0.5
+  spk_ema_decay: 0.999
+  # §2 顺序依赖（审查 P2）：声学阶段(02/04)对音色编码器的处理方式。
+  # frozen(默认,符合方案§2.1「训练后冻结」)：须先跑 01d 自监督预训练并经 --spk-ckpt
+  #   加载，随后冻结，避免重建目标记忆训练歌手、损害 zero-shot 泛化。
+  # low_lr：极低 LR(主 LR×spk_lr_ratio)微调，仅当 01d 权重已加载时推荐。
+  # joint：旧行为(从零与主干联合训练)——会损害 zero-shot，非消融勿用。
+  spk_mode: frozen            # frozen | low_lr | joint
+  spk_lr_ratio: 0.05          # low_lr 模式下音色编码器 LR = train.lr × 此比例
+  # 批4a：onset 加权 + mel delta 损失（可控性：短音符/边界响应）
+  use_onset_loss: true
+  lam_delta: 0.1             # mel 一阶差分损失权重
+  lam_delta2: 0.1            # mel 二阶差分(delta-delta)损失权重（方案§4，覆盖极短辅音加速度）
+  onset_radius: 2            # onset 邻域半径（声学帧）
+  onset_boost: 2.0           # 起点区误差权重 = 1 + boost
+  lam_bap: 5.0               # 死配置（有意为之）：bap_dim=0 时恒乘 0；仅旧 sifigan/43维后端兼容保留，mel 域无 bap
+  lam_fm: 2.0                # feature matching
+  use_short_loss: true       # 专家建议：短时辅助监督（分带/RMS/谱通量）
+  lam_short: 0.1
+  hf_lr: 1.0e-4              # 11_train_highfreq.py 读取（此前缺键，静默回退 train.lr）
+  hf_grad_norm: 10.0         # 11_train_highfreq.py 读取（此前缺键，静默回退 voc_grad_norm）
+  voc_warmup_steps: 5000     # 阶段 0 纯生成器 warmup
+
+# v1.1：24 kHz 主干之上的 48 kHz 高频补全旁路（FINAL_PLAN 6.2）
+highfreq:
+  enabled: false             # 专家建议 2026-12-16：第一版暂停 48k 旁路（能力保留，需时再开）
+  mode: auto                 # auto | source（借 48k 源音频） | generator（轻量补全）
+  cutoff_hz: 12000           # LR 交叉频率
+  order: 4                   # 底层 Butterworth 阶；LR 为其平方
+  gain: 1.0                  # 高频路相对增益；adaptive_gain 时作为附加缩放
+  adaptive_gain: false       # true：按交叉区能量比自动配平音量
+  src_sample_rate: 48000     # 传入源音频的采样率（适配 44.1k/24k 源）
+  generator_ckpt: null       # 11_train_highfreq.py 产出的 highfreq_gen.pt；空=未训练
+  n_fft: 1024                # STFT 交叉淡化窗长
+  hop_length: 256
+  lam_mag: 1.0               # 生成器训练：高频带幅度 L1
+  lam_align: 1.0             # 生成器训练：时域对齐 L1
+  lam_low: 1.0               # 生成器训练：交叉频率以下能量惩罚
+
+data:
+  frame_rate: 50
+  mel_frame_rate: 200
+  max_frames: 256
+  # 方案层#4：note 八度硬数据门。ROSVOT/对齐把 note 判错一个八度时 delta(±2半音)
+  # 数学上无法恢复，必须在数据侧屏蔽。逐音素 note 推导 F0 vs pyworld F0 中位数
+  # 偏差 > 6 半音视为错，分段坏音素占比超阈值即屏蔽该分段（跳过不落 npz）。
+  # 1.0=关闭门（合成/可信对齐数据偏差≈0，本就不误伤）。
+  note_octave_max_semitones: 6.0
+  note_octave_max_bad_frac: 0.1
+  # 方案§4：训练期增广（覆盖极短辅音）。⚠️ 审查 P1：默认且应保持关闭——
+  # 两种增广都是「扰动条件、目标不动」→ 训练不变性，与「严格遵循乐谱」目标冲突：
+  # pitch-bend 会训掉 +50 cents 编辑门，dur-jitter 会训掉 -30ms onset 门。
+  # 若确需开启：先收小幅度到不覆盖验收编辑量级，并在验收前重跑 G6/G7 客观门达标。
+  # 详见 svs/data/augment.py 顶部语义警告。
+  augment_enabled: false
+  # 2026-12-19 实验 0：ref_mel 回退（目标自身作参考）审计与严格模式。
+  audit_ref_fallback: true
+  forbid_ref_fallback: false  # true=train/val 任一回退即 RuntimeError（音色实验 A–D 用）
+  dur_jitter: 0.1             # 建议 ≤0.1（±10%×150ms=±15ms，低于 -30ms 门量级）；原 0.2
+  pitch_bend_semi: 0.5        # 建议 ≤0.5 半音（低于 +50 cents 门量级）；原 1.0；目标 mel 不搬移
+  # 审查 P1-1：长音频分段窗口（秒），0=旧行为（仅取前 max_frames 帧 ≈5.12s）。
+  # 设为 5.12 + stride 5.12 即无重叠覆盖整曲；stride<window 为滑窗增广。
+  segment_sec: 20.0          # 整曲按静音切乐句最大时长（s）；presegmented 整段不切；0 按 20s 处理
+  segment_stride_sec: 0.0    # 乐句模式不用 stride（保留兼容）
+  min_silence_sec: 0.25      # 认定可切静音段的最小 pau/sil 时长
+  edge_silence_sec: 0.3      # 乐句前后保留的静音上下文
+  max_segment_sec: 60.0      # 单段安全上限（防异常长无静音乐句）
+  # 审查整改：帧预算与单段上限冲突时用显式策略，不再用 1/2 任意阈值。
+  # fatal | single_batch | chunk；allow_single_sample_over_budget=true 等价 single_batch。
+  segment_over_budget_policy: fatal
+  allow_single_sample_over_budget: false
+  # source 切分 unknown 来源：false=warning，true=RuntimeError（仅域审计，不替代主验证集）。
+  strict_source_split: false
+  n_phonemes: 64
+  ssl_vocab: 100
+  num_speakers: 20
+  # 批1：VAE logmsp(dB) 归一化统计量由 scripts/export_vae_stats.py 写入 stats.json["vae"]，
+  # 经 --stats 注入 cfg.data.vae_mean/scale（02/03/04/losses/decoder 共用，单一真源）。
+  # 缺 stats 时回退 0/1（兼容旧 ckpt，但 dB 域量纲失衡，会告警）。
+  bucket_by_length: true     # true：按 valid_len 分桶，减少 padding 占比与 RF 泄漏（与 max_valid_frames 预算配合）
+  max_valid_frames: 12800    # 专家第三轮：有效帧预算组批（12800@200Hz≈64s；0/null=关闭，固定 batch_size）
+  num_workers: 4             # FINAL_PLAN §7.3：DataLoader workers（GPU 避免 npz 读取卡住）
+  pin_memory: true
+  persistent_workers: true
+
+# 音色身份路线：base/smoke 保持 legacy（旧自监督 spk_encoder，兼容旧 ckpt 与回归门）；
+# 正式 15h 路线走 pretrained_external，见 config/15h.yaml 与 config/speaker_eres2netv2.yaml。
+speaker:
+  route: legacy

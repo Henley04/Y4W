@@ -1,0 +1,431 @@
+# 15 h 高质量精标独立路线（专家第二轮最优解，2026-12-16）
+# 轻量 128 维基础渲染器 + 冻结 VAE-SiFiGAN + 冻结预训练音色编码器；不含 SSL 音频入口/GAN/声码器微调。
+# 每 update 有效音频约 8*2*5.12s≈82s；max_steps=30000 ≈ 35 遍数据。eval_every=2000。
+audio:
+  sample_rate: 24000
+  hop_length: 120
+  n_fft: 1024
+  win_length: 1024
+  n_mels: 80
+  mel_fmin: 0.0
+  mel_fmax: 12000.0
+
+# 第五轮专家建议 P0-2：数据时长口径（澄清「15h 路线」命名）。
+# 「15h」为历史子集名（nominal_route_name），不是实测训练时长；真实值由
+# scripts/report_manifest_stats.py 对 selected_manifest 统计后回填，禁止把标称名当实测值。
+# 四种口径不可混用：raw=原始标注；valid=有效 segment；voiced=去静音有声；train=实际消费帧。
+dataset:
+  source_manifest: null          # 上游原始清单（可选）
+  selected_manifest: null        # 本路线实际使用的 manifest.jsonl（运行时由 --manifest 指定）
+  selected_segments: null        # 由 report_manifest_stats.py 回填
+  selected_audio_hours: null     # raw/valid 口径，见脚本输出
+  selected_voiced_hours: null    # 去静音有声口径
+  training_hours_by_valid_len: null
+  training_hours_by_voiced_mask: null
+  nominal_route_name: 15h
+  route_name_basis: "historical subset name (NOT measured training hours)"
+model:
+  feat_dim: 80
+  mcep_dim: 80
+  bap_dim: 0
+  audit_mcep_dim: 40
+  audit_bap_dim: 3
+  d_model: 128
+  score_layers: 3
+  score_heads: 4
+  score_ffn: 384
+  score_dropout: 0.1
+  attention_type: local_bidirectional  # full | local_bidirectional（第四轮架构定型）
+  local_radius: [6, 8, 8]            # 第五轮方案A：3层=3半径（len 必须等于 score_layers，config 断言校验）
+  use_abs_pos_emb: false             # 局部注意力用相对位置偏置，不用全曲绝对序号
+  low_rate: 50
+  ds_factor: 4
+  dur_init_frames: 25
+  n_resblocks: 6
+  res_kernel: 5
+  res_dropout: 0.05
+  high_rate: 200
+  high_dim: 96
+  high_layers: 4
+  high_kernel: 5
+  bn_dim: 64
+  entry_proj_layers: 2
+  dec_dim: 128
+  spk_dim: 256
+  spk_enc_channels: 128
+  control_dim: 6
+  boundary_radius: 1
+  f0_mode: assisted
+  f0_expr_scale: 0.0145
+  use_uncertainty: false
+  use_style_condition: false
+  style_hidden: 32
+  use_frame_condition: true
+  use_short_loss: true
+  speaker_inject_at_low_block: 4  # 1-based：此前 low block 不注入 Speaker FiLM
+  use_timbre_adapter: true
+  timbre_hidden: 96
+  timbre_rank: 8
+  # 第五轮专家建议 3.3 + 审查整改：零初始化 Mel Detail Refiner。
+  # 只读 F0-free 的 high_in(low_trunk) + 显式事件列；不读 F0/voicing/时间或锁定控制轨。
+  # 归一化域残差 + event_gate；初始逐位恒等；参数量由 scripts/count_params.py 实测（不手写估计）。
+  # 第五轮 3.1 只启用 articulation_class（one-hot 帧条件）；articulation_strength 仅预留未接线。
+  mel_refiner:
+    enabled: true
+    dim: 128
+    blocks: 2
+    kernel_size: 5
+    dilation: [1, 2]
+    dropout: 0.05
+    zero_init_output: true
+    event_gate: true
+  use_diffusion: false
+vocoder:
+  arch: vae_sifigan
+  frozen: true
+  vae_checkpoint: pretrained/vaesifigan/vaesifigan.pkl
+  sample_rate: 24000
+  hop_length: 120
+  n_mels: 80
+  in_channels: 80
+  upsample_rates:
+  - 5
+  - 4
+  - 3
+  - 2
+  upsample_kernel_sizes:
+  - 10
+  - 8
+  - 6
+  - 4
+  channels: 512
+  source_channels: 512
+  kernel_size: 7
+  source_dilations:
+  - - 1
+  - - 1
+    - 2
+  - - 1
+    - 2
+    - 4
+  - - 1
+    - 2
+    - 4
+    - 8
+  filter_dilations:
+  - - 1
+    - 3
+    - 5
+  - - 1
+    - 3
+    - 5
+  - - 1
+    - 3
+    - 5
+  - - 1
+    - 3
+    - 5
+  filter_kernel_sizes:
+  - 3
+  - 5
+  - 7
+  base_channels: 77
+  dense_factors:
+  - 0.5
+  - 1.0
+  - 4.0
+  - 8.0
+  sine_amp: 0.1
+  harmonic_num: 8
+  noise_std: 0.003
+  pretrained: null
+  first_layer_reinit: true
+  use_lora: true
+  lora_rank: 8
+  lora_alpha: 16.0
+  lora_targets:
+  - fn.blocks.9.convs1
+  - fn.blocks.10.convs1
+  - fn.blocks.11.convs1
+  - fn.output_conv
+discriminator:
+  type: univnet
+  pretrained: null
+  periods:
+  - 2
+  - 3
+  - 5
+  - 7
+  - 11
+  fft_sizes:
+  - 1024
+  - 2048
+  - 512
+  hop_sizes:
+  - 120
+  - 240
+  - 50
+  win_lengths:
+  - 600
+  - 1200
+  - 240
+  channels: 32
+train:
+  seed: 1234
+  batch_size: 8
+  lr: 0.0002
+  weight_decay: 0.01
+  lr_schedule: cosine
+  warmup_steps: 500
+  min_lr_ratio: 0.1
+  val_frac: 0.1
+  val_split_mode: track
+  eval_every: 2000          # 2026-12-20：500→2000，四条件验证每次约 4min，降频以免显著拖慢训练
+  # 2026-12-19 实验 0：关闭早停，至少跑完课程阶段（>=12000 步；本配置预算仍 30000）。
+  early_stop_patience: 0
+  eval_use_pred_dur: false   # 默认部署时长=外部准确时长（08 不传 --use-pred-dur）
+  eval_four_conditions: true
+  eval_primary_condition: gt_dur_pred_f0
+  audit_params: true
+  keep_last_k: 3
+  max_steps: 30000
+  log_every: 20
+  save_every: 1000
+  grad_clip: 1.0
+  amp: false
+  amp_dtype: bf16
+  grad_accum: 2
+  voc_lr_source: 5.0e-05
+  voc_lr_filter: 0.0001
+  voc_ema_decay: 0.999
+  voc_grad_norm: 10
+  voc_lam_mel: 45.0
+  voc_lam_residual: 0.0
+  voc_lam_adv: 1.0
+  voc_lam_kl: 0.01
+  voc_rf_guard: 0
+  voc_pred_mel_mix: 0.0
+  gt_f0_start: 1.0           # 旧键保留兼容；课程优先读新键
+  gt_f0_end: 0.0
+  gt_phn_start: 1.0
+  gt_phn_end: 0.0
+  # 2026-12-19 实验 1：连续概率课程（绝对步数，早停/短跑也能按计划启动）
+  curriculum_pred_f0_start: 500
+  curriculum_pred_f0_ramp: 1500      # 500→2000: p_pred_f0 0→1
+  curriculum_pred_dur_start: 1000
+  curriculum_pred_dur_ramp: 2000     # 1000→3000: p_pred_dur 0→1
+  curriculum_score_only_start: 1500
+  curriculum_score_only_ramp: 3000   # 1500→4500: p_score_only 0→0.33
+  curriculum_score_only_max: 0.33
+  grl_alpha: 0.1
+  lam_adv: 0.3
+  # E1-14 方案 A（已拍板）：15h 精标路线为纯乐谱 lyric-only——04 联合训练即 Step1+3，
+  # 全程不读 ssl_units、不训 audio_entry/disc/vocoder；GRL 教师分支整段跳过。
+  use_entry_adv: false
+  # 第五轮 4.3：边界 BCE 正负分别归一化（方案B）。标签 radius=4 个 200Hz 帧
+  # （= config.boundary_radius 1@50Hz × ds_factor 4），不是 1 个 200Hz 帧。
+  lam_bnd: 1.0
+  boundary_class_balanced: true
+  boundary_neg_weight: 0.5     # λ_-：负样本权重，抑制稀疏正样本被负帧主导
+  lam_ssl: 0.3
+  lam_f0: 0.5                # 旧兼容键；新代码优先用以下三项（默认等效 0.5/0.5/0.05）
+  lam_pitch: 0.5
+  lam_voicing: 0.5
+  # 第五轮 4.2：duration 降级为辅助头（严格渲染只用用户输入时长 d_render=d_user）。
+  # 权重 0.05→0.01；dur_head 预测仅在 auto_duration=true 时消费，主路径不消费。
+  lam_duration: 0.01
+  strict_render_uses_input_duration: true
+  duration_prediction_is_auxiliary: true
+  auto_duration: false
+  loss_variant: full         # 实验 3 用 --overrides train.loss_variant=a|b|c|d
+  lam_unc: 0.1
+  tension_margin: 0.01
+  lam_tension_contrast: 1.0
+  spk_lam_aam: 1.0
+  spk_lam_supcon: 0.5
+  spk_lam_ema: 0.5
+  spk_ema_decay: 0.999
+  spk_mode: frozen
+  spk_lr_ratio: 0.05
+  use_onset_loss: true
+  lam_delta: 0.1
+  lam_delta2: 0.03
+  onset_radius: 2
+  onset_boost: 2.0
+  lam_bap: 5.0
+  lam_fm: 2.0
+  use_short_loss: true
+  lam_short: 0.1
+  hf_lr: 0.0001
+  hf_grad_norm: 10.0
+  voc_warmup_steps: 5000
+  augment_enabled: false
+highfreq:
+  enabled: false
+  mode: auto
+  cutoff_hz: 12000
+  order: 4
+  gain: 1.0
+  adaptive_gain: false
+  src_sample_rate: 48000
+  generator_ckpt: null
+  n_fft: 1024
+  hop_length: 256
+  lam_mag: 1.0
+  lam_align: 1.0
+  lam_low: 1.0
+data:
+  frame_rate: 50
+  mel_frame_rate: 200
+  max_frames: 256
+  note_octave_max_semitones: 6.0
+  note_octave_max_bad_frac: 0.1
+  augment_enabled: false
+  audit_ref_fallback: true
+  forbid_ref_fallback: true  # V2 身份路线：严格禁止参考回退目标自身（无合法跨曲参考即失败）
+  dur_jitter: 0.1
+  pitch_bend_semi: 0.5
+  segment_sec: 20.0          # 整曲按静音切乐句最大时长（s）；presegmented 整段不切；0 按 20s 处理
+  segment_stride_sec: 0.0    # 乐句模式不用 stride（保留兼容）
+  min_silence_sec: 0.25      # 认定可切静音段的最小 pau/sil 时长
+  edge_silence_sec: 0.3      # 乐句前后保留的静音上下文
+  max_segment_sec: 60.0      # 单段安全上限（防异常长无静音乐句）
+  segment_over_budget_policy: fatal
+  allow_single_sample_over_budget: false
+  strict_source_split: false
+  n_phonemes: 64
+  ssl_vocab: 100
+  num_speakers: 120
+  bucket_by_length: true
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  max_valid_frames: 12800
+
+# =====================================================================
+# 音色身份路线 V2（docs/exp_spk-encoder_plan.md，E2-02 方案）
+# 冻结 ERes2NetV2(16k Kaldi FBank80 → 192d) + IdentityBridge(192→256 等距/低秩残差)
+# 声学训练不跑身份编码器：批次携带预计算 ref_spk_raw [B,192]（speaker cache）。
+# =====================================================================
+speaker:
+  route: pretrained_external
+  backend: eres2netv2
+  enabled: true
+  pretrained_required: true
+  allow_random_init: false
+  allow_partial_load: false
+  model:
+    id: iic/speech_eres2netv2_sv_zh-cn_16k-common
+    revision: v1.0.1
+    checkpoint: pretrained/speaker/eres2netv2/pretrained_eres2netv2.ckpt
+    weights_lock: config/speaker_weights.lock.json
+    architecture: ERes2NetV2
+    feat_dim: 80
+    embedding_size: 192
+    m_channels: 64
+    baseWidth: 26
+    scale: 2
+    expansion: 2
+    num_blocks: [3, 4, 6, 3]
+    pooling_func: TSTP
+    two_emb_layer: false
+    frozen: true
+    eval_mode: true
+    dtype: float32
+  frontend:
+    input: waveform
+    sample_rate: 16000
+    mono_channel: 0
+    resampler: scipy_resample_poly
+    kaiser_beta: 10.0
+    type: kaldi_fbank
+    num_mel_bins: 80
+    dither: 0.0
+    mean_normalization: true
+    variance_normalization: false
+    reuse_svs_mel: false
+  enrollment:
+    min_input_sec: 1.0
+    min_normal_sec: 3.0
+    target_chunk_sec: 4.0
+    minimum_chunk_sec: 2.0
+    candidate_stride_sec: 2.0
+    max_selected_chunks: 5
+    preferred_total_sec: 20.0
+    allow_overlap_selected: false
+    l2_before_pooling: true
+    l2_after_pooling: true
+    pooling: robust_quality_weighted_mean
+  cache:
+    enabled: true
+    raw_embedding: true
+    dtype: float32
+    dim: 192
+    cache_dir: outputs/speaker_cache/eres2netv2
+    verify_audio_hash: true
+    verify_weight_hash: true
+    verify_frontend_version: true
+  domain_adapter:
+    enabled: false          # 默认关闭：S1 独立训练并通过开发集验收后再开
+    type: residual_mlp
+    dim: 192
+    hidden_dim: 64
+    max_delta_norm: 0.20
+    zero_init_output: true
+    freeze_during_acoustic_training: true
+    checkpoint: null
+  identity_bridge:
+    enabled: true
+    input_dim: 192
+    output_dim: 256
+    rank: 16
+    type: isometric_residual
+    max_delta_norm: 0.15
+    zero_init_output: true
+    trainable: true         # S0：与声学主干同主 LR 组训练
+  reference_policy:
+    same_singer: true
+    different_source_track: true
+    forbid_reference_is_target: true
+    forbid_augmentation_sibling: true
+    reference_count_prob:
+      1: 0.40
+      2: 0.30
+      3: 0.20
+      4: 0.05
+      5: 0.05
+  injection:
+    speaker_dim: 256
+    low_blocks: [false, false, false, true, true, true]
+    high_timbre_adapter: true
+    high_timbre_rank: 8
+    high_adapter_position: after_high_branch
+    inject_score_encoder: false
+    inject_timing: false
+    inject_duration_head: false
+    inject_physical_f0: false
+  prototype_bank:
+    enabled: true
+    collect_only: true
+    inject_into_acoustic: false
+    sample_rate: 24000
+  deployment:
+    runtime: onnxruntime
+    precision: float32
+    intra_op_threads: 2
+    inter_op_threads: 1
+    cache_compiled_singer: true
+    unload_encoder_after_enrollment: true
+  evaluation:
+    independent_backend: ecapa_voxceleb
+    independent_singer_backend: sony_byol
+    reference_seconds: [3, 5, 15, 30]
+    evaluation_requires_unseen_singer: true
+    evaluation_requires_cross_song: true
+    report_cosine: true
+    report_same_singer_baseline: true
+    report_impostor_baseline: true
+    report_eer: true
+    report_top1: true
+    report_top5: true
+    report_register_drift: true

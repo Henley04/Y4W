@@ -1,0 +1,125 @@
+# 音色身份路线 V2 独立规格（文档 §28 的 speaker 配置块）。
+# 注意：load_config 不合并多个 YAML；正式训练使用 config/15h.yaml（内含同一 speaker 段）。
+# 本文件保留为单一规格参考/未来独立路线复用，不单独作为完整训练配置。
+speaker:
+  route: pretrained_external
+  backend: eres2netv2
+  enabled: true
+  pretrained_required: true
+  allow_random_init: false
+  allow_partial_load: false
+  model:
+    id: iic/speech_eres2netv2_sv_zh-cn_16k-common
+    revision: v1.0.1
+    checkpoint: pretrained/speaker/eres2netv2/pretrained_eres2netv2.ckpt
+    weights_lock: config/speaker_weights.lock.json
+    architecture: ERes2NetV2
+    feat_dim: 80
+    embedding_size: 192
+    m_channels: 64
+    baseWidth: 26
+    scale: 2
+    expansion: 2
+    num_blocks: [3, 4, 6, 3]
+    pooling_func: TSTP
+    two_emb_layer: false
+    frozen: true
+    eval_mode: true
+    dtype: float32
+  frontend:
+    input: waveform
+    sample_rate: 16000
+    mono_channel: 0
+    resampler: scipy_resample_poly
+    kaiser_beta: 10.0
+    type: kaldi_fbank
+    num_mel_bins: 80
+    dither: 0.0
+    mean_normalization: true
+    variance_normalization: false
+    reuse_svs_mel: false
+  enrollment:
+    min_input_sec: 1.0
+    min_normal_sec: 3.0
+    target_chunk_sec: 4.0
+    minimum_chunk_sec: 2.0
+    candidate_stride_sec: 2.0
+    max_selected_chunks: 5
+    preferred_total_sec: 20.0
+    allow_overlap_selected: false
+    l2_before_pooling: true
+    l2_after_pooling: true
+    pooling: robust_quality_weighted_mean
+  cache:
+    enabled: true
+    raw_embedding: true
+    dtype: float32
+    dim: 192
+    cache_dir: outputs/speaker_cache/eres2netv2
+    verify_audio_hash: true
+    verify_weight_hash: true
+    verify_frontend_version: true
+  domain_adapter:
+    enabled: false          # 默认关闭：S1 独立训练并通过开发集验收后再开
+    type: residual_mlp
+    dim: 192
+    hidden_dim: 64
+    max_delta_norm: 0.20
+    zero_init_output: true
+    freeze_during_acoustic_training: true
+    checkpoint: null
+  identity_bridge:
+    enabled: true
+    input_dim: 192
+    output_dim: 256
+    rank: 16
+    type: isometric_residual
+    max_delta_norm: 0.15
+    zero_init_output: true
+    trainable: true         # S0：与声学主干同主 LR 组训练
+  reference_policy:
+    same_singer: true
+    different_source_track: true
+    forbid_reference_is_target: true
+    forbid_augmentation_sibling: true
+    reference_count_prob:
+      1: 0.40
+      2: 0.30
+      3: 0.20
+      4: 0.05
+      5: 0.05
+  injection:
+    speaker_dim: 256
+    low_blocks: [false, false, false, true, true, true]
+    high_timbre_adapter: true
+    high_timbre_rank: 8
+    high_adapter_position: after_high_branch
+    inject_score_encoder: false
+    inject_timing: false
+    inject_duration_head: false
+    inject_physical_f0: false
+  prototype_bank:
+    enabled: true
+    collect_only: true
+    inject_into_acoustic: false
+    sample_rate: 24000
+  deployment:
+    runtime: onnxruntime
+    precision: float32
+    intra_op_threads: 2
+    inter_op_threads: 1
+    cache_compiled_singer: true
+    unload_encoder_after_enrollment: true
+  evaluation:
+    independent_backend: ecapa_voxceleb
+    independent_singer_backend: sony_byol
+    reference_seconds: [3, 5, 15, 30]
+    evaluation_requires_unseen_singer: true
+    evaluation_requires_cross_song: true
+    report_cosine: true
+    report_same_singer_baseline: true
+    report_impostor_baseline: true
+    report_eer: true
+    report_top1: true
+    report_top5: true
+    report_register_drift: true

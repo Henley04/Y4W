@@ -1,0 +1,189 @@
+# CPU smoke 专用：极小尺寸，保证秒级跑通所有前后向
+audio:
+  sample_rate: 24000
+  hop_length: 120
+  n_fft: 256
+  win_length: 256
+  n_mels: 16
+  mel_fmin: 0.0
+  mel_fmax: 8000.0
+
+model:
+  feat_dim: 8                # smoke: 6 mcep + 2 bap = 8
+  mcep_dim: 6
+  bap_dim: 2
+  # 审计/控制反演专用维度（smoke 小尺寸），与重建维度解耦；不进重建损失。
+  audit_mcep_dim: 6
+  audit_bap_dim: 2
+  d_model: 24
+  score_layers: 2
+  score_heads: 2
+  score_ffn: 48
+  score_dropout: 0.0
+  attention_type: local_bidirectional  # full | local_bidirectional（第四轮架构定型）
+  local_radius: [6, 8]               # 2层=2半径（第五轮：len 必须等于 score_layers，config 断言校验）
+  use_abs_pos_emb: false             # 局部注意力用相对位置偏置，不用全曲绝对序号
+  low_rate: 50
+  ds_factor: 4
+  dur_init_frames: 25        # 审查 P0-2：dur_head bias 初始化目标（50Hz 帧，×ds=100 帧@200Hz）
+  n_resblocks: 2
+  res_kernel: 3
+  res_dropout: 0.0
+  high_rate: 200
+  high_dim: 16
+  high_layers: 2
+  high_kernel: 3
+  bn_dim: 12
+  entry_proj_layers: 2
+  dec_dim: 24
+  spk_dim: 8
+  control_dim: 6
+  boundary_radius: 1         # 50Hz 帧单位（±20ms）；200Hz 标签 ×ds_factor=4
+  f0_expr_scale: 0.12        # 严格模式设 0 → 音高严格等于谱面
+  use_uncertainty: false
+  use_style_condition: false
+  style_hidden: 16
+  speaker_inject_at_low_block: 2   # 2 low blocks: block1 content-only, block2 speaker
+  use_timbre_adapter: true
+  timbre_hidden: 16
+  timbre_rank: 8
+  use_diffusion: false
+
+vocoder:
+  arch: sifigan              # smoke 保持小尺寸官方后端；vae_sifigan 走独立 smoke 断言（需 80MB 权重）
+  vae_checkpoint: pretrained/vaesifigan/vaesifigan.pkl  # 相对仓库根；wrapper 会解析/abs 展开
+  sample_rate: 24000
+  hop_length: 120
+  n_mels: 16
+  in_channels: 8
+  upsample_rates: [5, 4, 3, 2]
+  upsample_kernel_sizes: [10, 8, 6, 4]
+  channels: 32              # 官方结构要求 channels 能被 16 整除；smoke 用最小档，不改 base.yaml 的 512
+  source_channels: 32       # 兼容字段；官方无独立开关
+  kernel_size: 3
+  source_dilations: [[1], [1, 2], [1, 2], [1, 2]]
+  filter_dilations: [[1, 3], [1, 3], [1, 3], [1, 3]]
+  filter_kernel_sizes: [3, 3]
+  resblock_kernel_sizes: [3, 7, 11]
+  base_channels: 8
+  dense_factors: [0.5, 1.0, 4.0, 8.0]
+  sine_amp: 0.1
+  harmonic_num: 4
+  noise_std: 0.003
+  pretrained: null          # smoke 不加载 584MB 官方权重
+  first_layer_reinit: true
+  use_lora: true
+  lora_rank: 4
+  lora_alpha: 8.0
+  lora_targets: ["fn.blocks.2.convs1", "fn.blocks.3.convs1", "fn.output_conv"]
+
+discriminator:
+  type: univnet
+  periods: [2, 3]
+  fft_sizes: [256, 128]
+  hop_sizes: [120, 60]
+  win_lengths: [256, 128]
+  channels: 4
+
+train:
+  seed: 0
+  batch_size: 2
+  lr: 1.0e-3
+  weight_decay: 0.0
+  lr_schedule: none          # smoke：常数 LR，保持逐位可复现
+  warmup_steps: 0
+  min_lr_ratio: 0.1
+  val_frac: 0.0              # smoke：不切验证集，避免影响确定性训练步
+  val_split_mode: track      # 第八轮 C14：显式列出，避免只能 --overrides
+  eval_every: 0
+  early_stop_patience: 0
+  eval_use_pred_dur: true
+  eval_four_conditions: true   # smoke 无验证集；04 CLI 走四条件分支也不触发验证
+  eval_primary_condition: gt_dur_pred_f0
+  audit_params: true
+  keep_last_k: 0
+  max_steps: 3
+  log_every: 1
+  save_every: 100
+  grad_clip: 1.0
+  amp: false
+  amp_dtype: bf16
+  grad_accum: 1
+  voc_lr_source: 1.0e-5
+  voc_lr_filter: 1.0e-4
+  voc_ema_decay: 0.999
+  voc_grad_norm: 10
+  voc_lam_mel: 45.0
+  voc_lam_residual: 1.0
+  voc_lam_adv: 1.0
+  voc_lam_kl: 0.01           # VAE KL-to-prior 锚定（审查代码#2）
+  voc_pred_mel_mix: 0.0      # Stage-J：0=全GT mel；>0 用预测 mel 混合
+  gt_f0_start: 1.0
+  gt_f0_end: 0.0
+  gt_phn_start: 1.0
+  gt_phn_end: 0.0
+  # 课程键在 smoke 也显式给出：max_steps=3 时全部概率为 0（保持旧短跑行为），
+  # 连续课程本身由独立回归测试在 12000 步尺度验证。
+  curriculum_pred_f0_start: 500
+  curriculum_pred_f0_ramp: 1500
+  curriculum_pred_dur_start: 1000
+  curriculum_pred_dur_ramp: 2000
+  curriculum_score_only_start: 1500
+  curriculum_score_only_ramp: 3000
+  curriculum_score_only_max: 0.33
+  grl_alpha: 0.1
+  lam_adv: 0.3
+  lam_bnd: 1.0
+  lam_ssl: 0.3
+  lam_f0: 0.5
+  lam_pitch: 0.5
+  lam_voicing: 0.5
+  lam_duration: 0.05
+  loss_variant: full
+  use_short_loss: false      # smoke 模型无 short_head；保持旧的 short=0 行为
+  lam_unc: 0.1
+  use_onset_loss: true
+  lam_delta: 0.1
+  lam_delta2: 0.1
+  onset_radius: 2
+  onset_boost: 2.0
+  lam_bap: 5.0
+  lam_fm: 2.0
+  voc_warmup_steps: 2
+
+# v1.1：smoke 开启高频旁路；短波形用较小 n_fft，crossfade 对短信号自动补零
+highfreq:
+  enabled: true
+  mode: auto
+  cutoff_hz: 12000
+  order: 4
+  gain: 1.0
+  adaptive_gain: false
+  src_sample_rate: 48000
+  generator_ckpt: null       # 11_train_highfreq.py 产出；smoke 默认未训练
+  n_fft: 256
+  hop_length: 64
+  lam_mag: 1.0
+  lam_align: 1.0
+  lam_low: 1.0
+
+data:
+  frame_rate: 50
+  mel_frame_rate: 200
+  max_frames: 32
+  audit_ref_fallback: true
+  forbid_ref_fallback: false
+  n_phonemes: 16
+  ssl_vocab: 20
+  segment_over_budget_policy: fatal
+  allow_single_sample_over_budget: false
+  strict_source_split: false
+  num_speakers: 4
+  num_workers: 0             # smoke：CPU 确定性，不开多进程
+  pin_memory: false
+  persistent_workers: false
+
+# 音色身份路线：base/smoke 保持 legacy（旧自监督 spk_encoder，兼容旧 ckpt 与回归门）；
+# 正式 15h 路线走 pretrained_external，见 config/15h.yaml 与 config/speaker_eres2netv2.yaml。
+speaker:
+  route: legacy
