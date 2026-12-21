@@ -1,0 +1,48 @@
+{
+  "audio_seconds": 18.78,
+  "elapsed_seconds": 25.1768,
+  "RTF": 1.3406,
+  "noise_seed": 1234,
+  "render_mode": "strict_full",
+  "tension": 0.0,
+  "strict_pitch": false,
+  "f0_mode": "assisted",
+  "use_pred_dur": false,
+  "use_pred_dur_requested": false,
+  "f0_source": "score.f0_pred (钳制 ±25 cents)",
+  "gain_db": 0.0,
+  "controls": {
+    "energy": 0.0,
+    "brightness": 0.0,
+    "formant": 0.0,
+    "vibrato": 0.0,
+    "breathiness": 0.0,
+    "gain_db": 0.0
+  },
+  "style_condition_enabled": false,
+  "output_sample_rate": 24000,
+  "highfreq_mode": "disabled",
+  "highfreq_trained": false,
+  "highfreq_source": "none",
+  "highfreq_high_content": 0.0,
+  "feature_domain": "log-mel 80-dim (VAE-SiFiGAN, dB)",
+  "vocoder_arch": "vae_sifigan",
+  "speaker_route": "pretrained_external",
+  "ref_source": "audio:/tmp/r4/item1.wav (chunks=4, span=[(2.0, 6.0), (6.0, 10.0), (10.0, 14.0), (14.0, 18.0)])",
+  "identity_backend": "eres2netv2",
+  "deploy_modules": [
+    "ScoreEncoder",
+    "LyricEntry",
+    "AcousticDecoder",
+    "VAESiFiGANWrapper",
+    "IdentityBridge"
+  ],
+  "excluded": [
+    "AudioEntry",
+    "EntryDiscriminator",
+    "VocoderDiscriminator",
+    "uncertainty_head",
+    "residual_diffusion"
+  ],
+  "note": "CPU 冒烟数值，不是 GPU 验收跑分"
+}
