@@ -1,0 +1,88 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 0.57
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 0.57
+		intervals: size = 6
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.09
+				text = "听"
+			intervals [2]:
+				xmin = 0.09
+				xmax = 0.18
+				text = "海"
+			intervals [3]:
+				xmin = 0.18
+				xmax = 0.27
+				text = "哭"
+			intervals [4]:
+				xmin = 0.27
+				xmax = 0.39
+				text = "的"
+			intervals [5]:
+				xmin = 0.39
+				xmax = 0.54
+				text = "声"
+			intervals [6]:
+				xmin = 0.54
+				xmax = 0.57
+				text = "音"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 0.57
+		intervals: size = 11
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.03
+				text = "t"
+			intervals [2]:
+				xmin = 0.03
+				xmax = 0.09
+				text = "ing"
+			intervals [3]:
+				xmin = 0.09
+				xmax = 0.12
+				text = "h"
+			intervals [4]:
+				xmin = 0.12
+				xmax = 0.18
+				text = "ai"
+			intervals [5]:
+				xmin = 0.18
+				xmax = 0.21
+				text = "k"
+			intervals [6]:
+				xmin = 0.21
+				xmax = 0.27
+				text = "u"
+			intervals [7]:
+				xmin = 0.27
+				xmax = 0.34
+				text = "d"
+			intervals [8]:
+				xmin = 0.34
+				xmax = 0.39
+				text = "e"
+			intervals [9]:
+				xmin = 0.39
+				xmax = 0.51
+				text = "sh"
+			intervals [10]:
+				xmin = 0.51
+				xmax = 0.54
+				text = "eng"
+			intervals [11]:
+				xmin = 0.54
+				xmax = 0.57
+				text = "in"

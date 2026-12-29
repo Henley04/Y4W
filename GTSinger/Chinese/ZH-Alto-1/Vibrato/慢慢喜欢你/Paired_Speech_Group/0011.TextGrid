@@ -1,0 +1,120 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 1.93
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 1.93
+		intervals: size = 9
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.15
+				text = "的"
+			intervals [2]:
+				xmin = 0.15
+				xmax = 0.32
+				text = "吧"
+			intervals [3]:
+				xmin = 0.32
+				xmax = 0.73
+				text = "<SP>"
+			intervals [4]:
+				xmin = 0.73
+				xmax = 1.0
+				text = "今"
+			intervals [5]:
+				xmin = 1.0
+				xmax = 1.19
+				text = "晚"
+			intervals [6]:
+				xmin = 1.19
+				xmax = 1.41
+				text = "就"
+			intervals [7]:
+				xmin = 1.41
+				xmax = 1.64
+				text = "换"
+			intervals [8]:
+				xmin = 1.64
+				xmax = 1.78
+				text = "你"
+			intervals [9]:
+				xmin = 1.78
+				xmax = 1.93
+				text = "去"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 1.93
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.1
+				text = "d"
+			intervals [2]:
+				xmin = 0.1
+				xmax = 0.15
+				text = "e"
+			intervals [3]:
+				xmin = 0.15
+				xmax = 0.24
+				text = "b"
+			intervals [4]:
+				xmin = 0.24
+				xmax = 0.32
+				text = "a"
+			intervals [5]:
+				xmin = 0.32
+				xmax = 0.73
+				text = "<SP>"
+			intervals [6]:
+				xmin = 0.73
+				xmax = 0.84
+				text = "j"
+			intervals [7]:
+				xmin = 0.84
+				xmax = 1.0
+				text = "in"
+			intervals [8]:
+				xmin = 1.0
+				xmax = 1.19
+				text = "uan"
+			intervals [9]:
+				xmin = 1.19
+				xmax = 1.3
+				text = "j"
+			intervals [10]:
+				xmin = 1.3
+				xmax = 1.41
+				text = "iou"
+			intervals [11]:
+				xmin = 1.41
+				xmax = 1.53
+				text = "h"
+			intervals [12]:
+				xmin = 1.53
+				xmax = 1.64
+				text = "uan"
+			intervals [13]:
+				xmin = 1.64
+				xmax = 1.71
+				text = "n"
+			intervals [14]:
+				xmin = 1.71
+				xmax = 1.78
+				text = "i"
+			intervals [15]:
+				xmin = 1.78
+				xmax = 1.9
+				text = "q"
+			intervals [16]:
+				xmin = 1.9
+				xmax = 1.93
+				text = "v"

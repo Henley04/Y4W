@@ -1,0 +1,132 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 2.25
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 2.25
+		intervals: size = 10
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.62
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.62
+				xmax = 0.74
+				text = "不"
+			intervals [3]:
+				xmin = 0.74
+				xmax = 0.87
+				text = "觉"
+			intervals [4]:
+				xmin = 0.87
+				xmax = 0.99
+				text = "得"
+			intervals [5]:
+				xmin = 0.99
+				xmax = 1.36
+				text = "痛"
+			intervals [6]:
+				xmin = 1.36
+				xmax = 1.51
+				text = "<SP>"
+			intervals [7]:
+				xmin = 1.51
+				xmax = 1.72
+				text = "是"
+			intervals [8]:
+				xmin = 1.72
+				xmax = 1.82
+				text = "觉"
+			intervals [9]:
+				xmin = 1.82
+				xmax = 1.95
+				text = "得"
+			intervals [10]:
+				xmin = 1.95
+				xmax = 2.25
+				text = "空"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 2.25
+		intervals: size = 18
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.62
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.62
+				xmax = 0.68
+				text = "b"
+			intervals [3]:
+				xmin = 0.68
+				xmax = 0.74
+				text = "u"
+			intervals [4]:
+				xmin = 0.74
+				xmax = 0.84
+				text = "j"
+			intervals [5]:
+				xmin = 0.84
+				xmax = 0.87
+				text = "ve"
+			intervals [6]:
+				xmin = 0.87
+				xmax = 0.94
+				text = "d"
+			intervals [7]:
+				xmin = 0.94
+				xmax = 0.99
+				text = "e"
+			intervals [8]:
+				xmin = 0.99
+				xmax = 1.2
+				text = "t"
+			intervals [9]:
+				xmin = 1.2
+				xmax = 1.36
+				text = "ong"
+			intervals [10]:
+				xmin = 1.36
+				xmax = 1.51
+				text = "<SP>"
+			intervals [11]:
+				xmin = 1.51
+				xmax = 1.67
+				text = "sh"
+			intervals [12]:
+				xmin = 1.67
+				xmax = 1.72
+				text = "i"
+			intervals [13]:
+				xmin = 1.72
+				xmax = 1.79
+				text = "j"
+			intervals [14]:
+				xmin = 1.79
+				xmax = 1.82
+				text = "ve"
+			intervals [15]:
+				xmin = 1.82
+				xmax = 1.87
+				text = "d"
+			intervals [16]:
+				xmin = 1.87
+				xmax = 1.95
+				text = "e"
+			intervals [17]:
+				xmin = 1.95
+				xmax = 2.14
+				text = "k"
+			intervals [18]:
+				xmin = 2.14
+				xmax = 2.25
+				text = "ong"

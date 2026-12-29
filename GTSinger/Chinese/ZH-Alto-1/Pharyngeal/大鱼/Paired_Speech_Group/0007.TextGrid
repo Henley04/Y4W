@@ -1,0 +1,120 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 2.42
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 2.42
+		intervals: size = 9
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.7
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.7
+				xmax = 0.88
+				text = "我"
+			intervals [3]:
+				xmin = 0.88
+				xmax = 1.1
+				text = "松"
+			intervals [4]:
+				xmin = 1.1
+				xmax = 1.36
+				text = "开"
+			intervals [5]:
+				xmin = 1.36
+				xmax = 1.6
+				text = "时"
+			intervals [6]:
+				xmin = 1.6
+				xmax = 1.8
+				text = "间"
+			intervals [7]:
+				xmin = 1.8
+				xmax = 1.93
+				text = "的"
+			intervals [8]:
+				xmin = 1.93
+				xmax = 2.15
+				text = "绳"
+			intervals [9]:
+				xmin = 2.15
+				xmax = 2.42
+				text = "索"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 2.42
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.7
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.7
+				xmax = 0.88
+				text = "uo"
+			intervals [3]:
+				xmin = 0.88
+				xmax = 1.04
+				text = "s"
+			intervals [4]:
+				xmin = 1.04
+				xmax = 1.1
+				text = "ong"
+			intervals [5]:
+				xmin = 1.1
+				xmax = 1.23
+				text = "k"
+			intervals [6]:
+				xmin = 1.23
+				xmax = 1.36
+				text = "ai"
+			intervals [7]:
+				xmin = 1.36
+				xmax = 1.55
+				text = "sh"
+			intervals [8]:
+				xmin = 1.55
+				xmax = 1.6
+				text = "i"
+			intervals [9]:
+				xmin = 1.6
+				xmax = 1.7
+				text = "j"
+			intervals [10]:
+				xmin = 1.7
+				xmax = 1.8
+				text = "ian"
+			intervals [11]:
+				xmin = 1.8
+				xmax = 1.86
+				text = "d"
+			intervals [12]:
+				xmin = 1.86
+				xmax = 1.93
+				text = "e"
+			intervals [13]:
+				xmin = 1.93
+				xmax = 2.07
+				text = "sh"
+			intervals [14]:
+				xmin = 2.07
+				xmax = 2.15
+				text = "eng"
+			intervals [15]:
+				xmin = 2.15
+				xmax = 2.39
+				text = "s"
+			intervals [16]:
+				xmin = 2.39
+				xmax = 2.42
+				text = "uo"

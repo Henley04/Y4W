@@ -1,0 +1,124 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 0.66
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 0.66
+		intervals: size = 9
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.09
+				text = "就"
+			intervals [2]:
+				xmin = 0.09
+				xmax = 0.15
+				text = "连"
+			intervals [3]:
+				xmin = 0.15
+				xmax = 0.25
+				text = "泪"
+			intervals [4]:
+				xmin = 0.25
+				xmax = 0.39
+				text = "水"
+			intervals [5]:
+				xmin = 0.39
+				xmax = 0.42
+				text = "也"
+			intervals [6]:
+				xmin = 0.42
+				xmax = 0.48
+				text = "都"
+			intervals [7]:
+				xmin = 0.48
+				xmax = 0.54
+				text = "不"
+			intervals [8]:
+				xmin = 0.54
+				xmax = 0.6
+				text = "相"
+			intervals [9]:
+				xmin = 0.6
+				xmax = 0.66
+				text = "信"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 0.66
+		intervals: size = 17
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.06
+				text = "j"
+			intervals [2]:
+				xmin = 0.06
+				xmax = 0.09
+				text = "iou"
+			intervals [3]:
+				xmin = 0.09
+				xmax = 0.12
+				text = "l"
+			intervals [4]:
+				xmin = 0.12
+				xmax = 0.15
+				text = "ian"
+			intervals [5]:
+				xmin = 0.15
+				xmax = 0.18
+				text = "l"
+			intervals [6]:
+				xmin = 0.18
+				xmax = 0.25
+				text = "ei"
+			intervals [7]:
+				xmin = 0.25
+				xmax = 0.36
+				text = "sh"
+			intervals [8]:
+				xmin = 0.36
+				xmax = 0.39
+				text = "uei"
+			intervals [9]:
+				xmin = 0.39
+				xmax = 0.42
+				text = "ie"
+			intervals [10]:
+				xmin = 0.42
+				xmax = 0.45
+				text = "d"
+			intervals [11]:
+				xmin = 0.45
+				xmax = 0.48
+				text = "ou"
+			intervals [12]:
+				xmin = 0.48
+				xmax = 0.51
+				text = "b"
+			intervals [13]:
+				xmin = 0.51
+				xmax = 0.54
+				text = "u"
+			intervals [14]:
+				xmin = 0.54
+				xmax = 0.57
+				text = "x"
+			intervals [15]:
+				xmin = 0.57
+				xmax = 0.6
+				text = "iang"
+			intervals [16]:
+				xmin = 0.6
+				xmax = 0.63
+				text = "x"
+			intervals [17]:
+				xmin = 0.63
+				xmax = 0.66
+				text = "in"

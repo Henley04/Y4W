@@ -1,0 +1,332 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 6.9
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 6.9
+		intervals: size = 30
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.6
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.6
+				xmax = 0.7
+				text = "我"
+			intervals [3]:
+				xmin = 0.7
+				xmax = 0.82
+				text = "们"
+			intervals [4]:
+				xmin = 0.82
+				xmax = 0.98
+				text = "是"
+			intervals [5]:
+				xmin = 0.98
+				xmax = 1.28
+				text = "朋"
+			intervals [6]:
+				xmin = 1.28
+				xmax = 1.46
+				text = "友"
+			intervals [7]:
+				xmin = 1.46
+				xmax = 1.67
+				text = "<SP>"
+			intervals [8]:
+				xmin = 1.67
+				xmax = 1.89
+				text = "还"
+			intervals [9]:
+				xmin = 1.89
+				xmax = 2.1
+				text = "可"
+			intervals [10]:
+				xmin = 2.1
+				xmax = 2.2
+				text = "以"
+			intervals [11]:
+				xmin = 2.2
+				xmax = 2.38
+				text = "问"
+			intervals [12]:
+				xmin = 2.38
+				xmax = 2.65
+				text = "候"
+			intervals [13]:
+				xmin = 2.65
+				xmax = 3.31
+				text = "<SP>"
+			intervals [14]:
+				xmin = 3.31
+				xmax = 3.45
+				text = "只"
+			intervals [15]:
+				xmin = 3.45
+				xmax = 4.12
+				text = "是"
+			intervals [16]:
+				xmin = 4.12
+				xmax = 4.26
+				text = "那"
+			intervals [17]:
+				xmin = 4.26
+				xmax = 4.42
+				text = "种"
+			intervals [18]:
+				xmin = 4.42
+				xmax = 4.57
+				text = "温"
+			intervals [19]:
+				xmin = 4.57
+				xmax = 4.99
+				text = "柔"
+			intervals [20]:
+				xmin = 4.99
+				xmax = 5.29
+				text = "<SP>"
+			intervals [21]:
+				xmin = 5.29
+				xmax = 5.48
+				text = "再"
+			intervals [22]:
+				xmin = 5.48
+				xmax = 5.55
+				text = "也"
+			intervals [23]:
+				xmin = 5.55
+				xmax = 5.76
+				text = "找"
+			intervals [24]:
+				xmin = 5.76
+				xmax = 5.86
+				text = "不"
+			intervals [25]:
+				xmin = 5.86
+				xmax = 6.16
+				text = "到"
+			intervals [26]:
+				xmin = 6.16
+				xmax = 6.32
+				text = "拥"
+			intervals [27]:
+				xmin = 6.32
+				xmax = 6.47
+				text = "抱"
+			intervals [28]:
+				xmin = 6.47
+				xmax = 6.59
+				text = "的"
+			intervals [29]:
+				xmin = 6.59
+				xmax = 6.85
+				text = "理"
+			intervals [30]:
+				xmin = 6.85
+				xmax = 6.9
+				text = "由"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 6.9
+		intervals: size = 48
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.6
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.6
+				xmax = 0.7
+				text = "uo"
+			intervals [3]:
+				xmin = 0.7
+				xmax = 0.78
+				text = "m"
+			intervals [4]:
+				xmin = 0.78
+				xmax = 0.82
+				text = "en"
+			intervals [5]:
+				xmin = 0.82
+				xmax = 0.95
+				text = "sh"
+			intervals [6]:
+				xmin = 0.95
+				xmax = 0.98
+				text = "i"
+			intervals [7]:
+				xmin = 0.98
+				xmax = 1.13
+				text = "p"
+			intervals [8]:
+				xmin = 1.13
+				xmax = 1.28
+				text = "eng"
+			intervals [9]:
+				xmin = 1.28
+				xmax = 1.46
+				text = "iou"
+			intervals [10]:
+				xmin = 1.46
+				xmax = 1.67
+				text = "<SP>"
+			intervals [11]:
+				xmin = 1.67
+				xmax = 1.84
+				text = "h"
+			intervals [12]:
+				xmin = 1.84
+				xmax = 1.89
+				text = "ai"
+			intervals [13]:
+				xmin = 1.89
+				xmax = 2.04
+				text = "k"
+			intervals [14]:
+				xmin = 2.04
+				xmax = 2.1
+				text = "e"
+			intervals [15]:
+				xmin = 2.1
+				xmax = 2.2
+				text = "i"
+			intervals [16]:
+				xmin = 2.2
+				xmax = 2.38
+				text = "uen"
+			intervals [17]:
+				xmin = 2.38
+				xmax = 2.55
+				text = "h"
+			intervals [18]:
+				xmin = 2.55
+				xmax = 2.65
+				text = "ou"
+			intervals [19]:
+				xmin = 2.65
+				xmax = 3.31
+				text = "<SP>"
+			intervals [20]:
+				xmin = 3.31
+				xmax = 3.42
+				text = "zh"
+			intervals [21]:
+				xmin = 3.42
+				xmax = 3.45
+				text = "i"
+			intervals [22]:
+				xmin = 3.45
+				xmax = 3.67
+				text = "sh"
+			intervals [23]:
+				xmin = 3.67
+				xmax = 4.12
+				text = "i"
+			intervals [24]:
+				xmin = 4.12
+				xmax = 4.2
+				text = "n"
+			intervals [25]:
+				xmin = 4.2
+				xmax = 4.26
+				text = "a"
+			intervals [26]:
+				xmin = 4.26
+				xmax = 4.35
+				text = "zh"
+			intervals [27]:
+				xmin = 4.35
+				xmax = 4.42
+				text = "ong"
+			intervals [28]:
+				xmin = 4.42
+				xmax = 4.57
+				text = "uen"
+			intervals [29]:
+				xmin = 4.57
+				xmax = 4.76
+				text = "r"
+			intervals [30]:
+				xmin = 4.76
+				xmax = 4.99
+				text = "ou"
+			intervals [31]:
+				xmin = 4.99
+				xmax = 5.29
+				text = "<SP>"
+			intervals [32]:
+				xmin = 5.29
+				xmax = 5.4
+				text = "z"
+			intervals [33]:
+				xmin = 5.4
+				xmax = 5.48
+				text = "ai"
+			intervals [34]:
+				xmin = 5.48
+				xmax = 5.55
+				text = "ie"
+			intervals [35]:
+				xmin = 5.55
+				xmax = 5.67
+				text = "zh"
+			intervals [36]:
+				xmin = 5.67
+				xmax = 5.76
+				text = "ao"
+			intervals [37]:
+				xmin = 5.76
+				xmax = 5.8
+				text = "b"
+			intervals [38]:
+				xmin = 5.8
+				xmax = 5.86
+				text = "u"
+			intervals [39]:
+				xmin = 5.86
+				xmax = 5.94
+				text = "d"
+			intervals [40]:
+				xmin = 5.94
+				xmax = 6.16
+				text = "ao"
+			intervals [41]:
+				xmin = 6.16
+				xmax = 6.32
+				text = "iong"
+			intervals [42]:
+				xmin = 6.32
+				xmax = 6.4
+				text = "b"
+			intervals [43]:
+				xmin = 6.4
+				xmax = 6.47
+				text = "ao"
+			intervals [44]:
+				xmin = 6.47
+				xmax = 6.56
+				text = "d"
+			intervals [45]:
+				xmin = 6.56
+				xmax = 6.59
+				text = "e"
+			intervals [46]:
+				xmin = 6.59
+				xmax = 6.67
+				text = "l"
+			intervals [47]:
+				xmin = 6.67
+				xmax = 6.85
+				text = "i"
+			intervals [48]:
+				xmin = 6.85
+				xmax = 6.9
+				text = "iou"

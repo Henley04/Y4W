@@ -1,0 +1,120 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 2.58
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 2.58
+		intervals: size = 9
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.33
+				text = "北"
+			intervals [2]:
+				xmin = 0.33
+				xmax = 0.56
+				text = "海"
+			intervals [3]:
+				xmin = 0.56
+				xmax = 0.83
+				text = "北"
+			intervals [4]:
+				xmin = 0.83
+				xmax = 1.39
+				text = "<SP>"
+			intervals [5]:
+				xmin = 1.39
+				xmax = 1.56
+				text = "北"
+			intervals [6]:
+				xmin = 1.56
+				xmax = 1.95
+				text = "海"
+			intervals [7]:
+				xmin = 1.95
+				xmax = 2.15
+				text = "有"
+			intervals [8]:
+				xmin = 2.15
+				xmax = 2.33
+				text = "墓"
+			intervals [9]:
+				xmin = 2.33
+				xmax = 2.58
+				text = "碑"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 2.58
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.27
+				text = "b"
+			intervals [2]:
+				xmin = 0.27
+				xmax = 0.33
+				text = "ei"
+			intervals [3]:
+				xmin = 0.33
+				xmax = 0.46
+				text = "h"
+			intervals [4]:
+				xmin = 0.46
+				xmax = 0.56
+				text = "ai"
+			intervals [5]:
+				xmin = 0.56
+				xmax = 0.67
+				text = "b"
+			intervals [6]:
+				xmin = 0.67
+				xmax = 0.83
+				text = "ei"
+			intervals [7]:
+				xmin = 0.83
+				xmax = 1.39
+				text = "<SP>"
+			intervals [8]:
+				xmin = 1.39
+				xmax = 1.47
+				text = "b"
+			intervals [9]:
+				xmin = 1.47
+				xmax = 1.56
+				text = "ei"
+			intervals [10]:
+				xmin = 1.56
+				xmax = 1.75
+				text = "h"
+			intervals [11]:
+				xmin = 1.75
+				xmax = 1.95
+				text = "ai"
+			intervals [12]:
+				xmin = 1.95
+				xmax = 2.15
+				text = "iou"
+			intervals [13]:
+				xmin = 2.15
+				xmax = 2.26
+				text = "m"
+			intervals [14]:
+				xmin = 2.26
+				xmax = 2.33
+				text = "u"
+			intervals [15]:
+				xmin = 2.33
+				xmax = 2.46
+				text = "b"
+			intervals [16]:
+				xmin = 2.46
+				xmax = 2.58
+				text = "ei"

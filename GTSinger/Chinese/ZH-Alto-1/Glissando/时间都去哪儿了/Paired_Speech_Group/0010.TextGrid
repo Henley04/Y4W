@@ -1,0 +1,88 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 1.2
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 1.2
+		intervals: size = 6
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.21
+				text = "满"
+			intervals [2]:
+				xmin = 0.21
+				xmax = 0.38
+				text = "脸"
+			intervals [3]:
+				xmin = 0.38
+				xmax = 0.53
+				text = "的"
+			intervals [4]:
+				xmin = 0.53
+				xmax = 0.83
+				text = "皱"
+			intervals [5]:
+				xmin = 0.83
+				xmax = 0.95
+				text = "纹"
+			intervals [6]:
+				xmin = 0.95
+				xmax = 1.2
+				text = "了"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 1.2
+		intervals: size = 11
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.11
+				text = "m"
+			intervals [2]:
+				xmin = 0.11
+				xmax = 0.21
+				text = "an"
+			intervals [3]:
+				xmin = 0.21
+				xmax = 0.27
+				text = "l"
+			intervals [4]:
+				xmin = 0.27
+				xmax = 0.38
+				text = "ian"
+			intervals [5]:
+				xmin = 0.38
+				xmax = 0.46
+				text = "d"
+			intervals [6]:
+				xmin = 0.46
+				xmax = 0.53
+				text = "e"
+			intervals [7]:
+				xmin = 0.53
+				xmax = 0.66
+				text = "zh"
+			intervals [8]:
+				xmin = 0.66
+				xmax = 0.83
+				text = "ou"
+			intervals [9]:
+				xmin = 0.83
+				xmax = 0.95
+				text = "uen"
+			intervals [10]:
+				xmin = 0.95
+				xmax = 1.14
+				text = "l"
+			intervals [11]:
+				xmin = 1.14
+				xmax = 1.2
+				text = "e"

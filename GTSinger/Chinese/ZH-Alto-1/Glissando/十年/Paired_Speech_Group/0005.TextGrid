@@ -1,0 +1,108 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 1.64
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 1.64
+		intervals: size = 8
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.12
+				text = "一"
+			intervals [2]:
+				xmin = 0.12
+				xmax = 0.31
+				text = "边"
+			intervals [3]:
+				xmin = 0.31
+				xmax = 0.58
+				text = "享"
+			intervals [4]:
+				xmin = 0.58
+				xmax = 0.89
+				text = "受"
+			intervals [5]:
+				xmin = 0.89
+				xmax = 0.95
+				text = "一"
+			intervals [6]:
+				xmin = 0.95
+				xmax = 1.11
+				text = "边"
+			intervals [7]:
+				xmin = 1.11
+				xmax = 1.38
+				text = "泪"
+			intervals [8]:
+				xmin = 1.38
+				xmax = 1.64
+				text = "流"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 1.64
+		intervals: size = 14
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.12
+				text = "i"
+			intervals [2]:
+				xmin = 0.12
+				xmax = 0.22
+				text = "b"
+			intervals [3]:
+				xmin = 0.22
+				xmax = 0.31
+				text = "ian"
+			intervals [4]:
+				xmin = 0.31
+				xmax = 0.46
+				text = "x"
+			intervals [5]:
+				xmin = 0.46
+				xmax = 0.58
+				text = "iang"
+			intervals [6]:
+				xmin = 0.58
+				xmax = 0.74
+				text = "sh"
+			intervals [7]:
+				xmin = 0.74
+				xmax = 0.89
+				text = "ou"
+			intervals [8]:
+				xmin = 0.89
+				xmax = 0.95
+				text = "i"
+			intervals [9]:
+				xmin = 0.95
+				xmax = 1.04
+				text = "b"
+			intervals [10]:
+				xmin = 1.04
+				xmax = 1.11
+				text = "ian"
+			intervals [11]:
+				xmin = 1.11
+				xmax = 1.25
+				text = "l"
+			intervals [12]:
+				xmin = 1.25
+				xmax = 1.38
+				text = "ei"
+			intervals [13]:
+				xmin = 1.38
+				xmax = 1.48
+				text = "l"
+			intervals [14]:
+				xmin = 1.48
+				xmax = 1.64
+				text = "iou"

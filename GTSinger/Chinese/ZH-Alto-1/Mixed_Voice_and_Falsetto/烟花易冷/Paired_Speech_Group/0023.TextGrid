@@ -1,0 +1,152 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 3.0
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 3.0
+		intervals: size = 12
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.52
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.52
+				xmax = 0.73
+				text = "跟"
+			intervals [3]:
+				xmin = 0.73
+				xmax = 0.88
+				text = "着"
+			intervals [4]:
+				xmin = 0.88
+				xmax = 1.17
+				text = "红"
+			intervals [5]:
+				xmin = 1.17
+				xmax = 1.51
+				text = "尘"
+			intervals [6]:
+				xmin = 1.51
+				xmax = 1.73
+				text = "跟"
+			intervals [7]:
+				xmin = 1.73
+				xmax = 1.96
+				text = "随"
+			intervals [8]:
+				xmin = 1.96
+				xmax = 2.1
+				text = "我"
+			intervals [9]:
+				xmin = 2.1
+				xmax = 2.39
+				text = "浪"
+			intervals [10]:
+				xmin = 2.39
+				xmax = 2.6
+				text = "迹"
+			intervals [11]:
+				xmin = 2.6
+				xmax = 2.71
+				text = "一"
+			intervals [12]:
+				xmin = 2.71
+				xmax = 3.0
+				text = "生"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 3.0
+		intervals: size = 21
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.52
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.52
+				xmax = 0.6
+				text = "g"
+			intervals [3]:
+				xmin = 0.6
+				xmax = 0.73
+				text = "en"
+			intervals [4]:
+				xmin = 0.73
+				xmax = 0.84
+				text = "zh"
+			intervals [5]:
+				xmin = 0.84
+				xmax = 0.88
+				text = "e"
+			intervals [6]:
+				xmin = 0.88
+				xmax = 1.03
+				text = "h"
+			intervals [7]:
+				xmin = 1.03
+				xmax = 1.17
+				text = "ong"
+			intervals [8]:
+				xmin = 1.17
+				xmax = 1.33
+				text = "ch"
+			intervals [9]:
+				xmin = 1.33
+				xmax = 1.51
+				text = "en"
+			intervals [10]:
+				xmin = 1.51
+				xmax = 1.62
+				text = "g"
+			intervals [11]:
+				xmin = 1.62
+				xmax = 1.73
+				text = "en"
+			intervals [12]:
+				xmin = 1.73
+				xmax = 1.87
+				text = "s"
+			intervals [13]:
+				xmin = 1.87
+				xmax = 1.96
+				text = "uei"
+			intervals [14]:
+				xmin = 1.96
+				xmax = 2.1
+				text = "uo"
+			intervals [15]:
+				xmin = 2.1
+				xmax = 2.25
+				text = "l"
+			intervals [16]:
+				xmin = 2.25
+				xmax = 2.39
+				text = "ang"
+			intervals [17]:
+				xmin = 2.39
+				xmax = 2.56
+				text = "j"
+			intervals [18]:
+				xmin = 2.56
+				xmax = 2.6
+				text = "i"
+			intervals [19]:
+				xmin = 2.6
+				xmax = 2.71
+				text = "i"
+			intervals [20]:
+				xmin = 2.71
+				xmax = 2.87
+				text = "sh"
+			intervals [21]:
+				xmin = 2.87
+				xmax = 3.0
+				text = "eng"

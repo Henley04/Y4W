@@ -1,0 +1,124 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 2.54
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 2.54
+		intervals: size = 10
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.34
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.34
+				xmax = 0.66
+				text = "岁"
+			intervals [3]:
+				xmin = 0.66
+				xmax = 0.78
+				text = "月"
+			intervals [4]:
+				xmin = 0.78
+				xmax = 1.15
+				text = "间"
+			intervals [5]:
+				xmin = 1.15
+				xmax = 1.38
+				text = "问"
+			intervals [6]:
+				xmin = 1.38
+				xmax = 1.64
+				text = "今"
+			intervals [7]:
+				xmin = 1.64
+				xmax = 1.88
+				text = "夕"
+			intervals [8]:
+				xmin = 1.88
+				xmax = 2.02
+				text = "又"
+			intervals [9]:
+				xmin = 2.02
+				xmax = 2.26
+				text = "何"
+			intervals [10]:
+				xmin = 2.26
+				xmax = 2.54
+				text = "年"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 2.54
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.34
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.34
+				xmax = 0.51
+				text = "s"
+			intervals [3]:
+				xmin = 0.51
+				xmax = 0.66
+				text = "uei"
+			intervals [4]:
+				xmin = 0.66
+				xmax = 0.78
+				text = "ve"
+			intervals [5]:
+				xmin = 0.78
+				xmax = 0.95
+				text = "j"
+			intervals [6]:
+				xmin = 0.95
+				xmax = 1.15
+				text = "ian"
+			intervals [7]:
+				xmin = 1.15
+				xmax = 1.38
+				text = "uen"
+			intervals [8]:
+				xmin = 1.38
+				xmax = 1.55
+				text = "j"
+			intervals [9]:
+				xmin = 1.55
+				xmax = 1.64
+				text = "in"
+			intervals [10]:
+				xmin = 1.64
+				xmax = 1.82
+				text = "x"
+			intervals [11]:
+				xmin = 1.82
+				xmax = 1.88
+				text = "i"
+			intervals [12]:
+				xmin = 1.88
+				xmax = 2.02
+				text = "iou"
+			intervals [13]:
+				xmin = 2.02
+				xmax = 2.2
+				text = "h"
+			intervals [14]:
+				xmin = 2.2
+				xmax = 2.26
+				text = "e"
+			intervals [15]:
+				xmin = 2.26
+				xmax = 2.35
+				text = "n"
+			intervals [16]:
+				xmin = 2.35
+				xmax = 2.54
+				text = "ian"

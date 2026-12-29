@@ -1,0 +1,762 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 9.364
+tiers? <exists>
+size = 9
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 13
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.945
+				text = "没"
+			intervals [2]:
+				xmin = 0.945
+				xmax = 1.503
+				text = "牵"
+			intervals [3]:
+				xmin = 1.503
+				xmax = 2.784
+				text = "挂"
+			intervals [4]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "<AP>"
+			intervals [5]:
+				xmin = 3.354
+				xmax = 3.844
+				text = "只"
+			intervals [6]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "有"
+			intervals [7]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "晚"
+			intervals [8]:
+				xmin = 4.595
+				xmax = 5.297
+				text = "风"
+			intervals [9]:
+				xmin = 5.297
+				xmax = 5.764
+				text = "轻"
+			intervals [10]:
+				xmin = 5.764
+				xmax = 6.044
+				text = "拂"
+			intervals [11]:
+				xmin = 6.044
+				xmax = 6.698
+				text = "着"
+			intervals [12]:
+				xmin = 6.698
+				xmax = 7.19
+				text = "脸"
+			intervals [13]:
+				xmin = 7.19
+				xmax = 9.364
+				text = "颊"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "m"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "ei"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "q"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "ian"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "g"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "ua"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "<AP>"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "zh"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "i"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "iou"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "uan"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "f"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "eng"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "q"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "ing"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "f"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "u"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "zh"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "e"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "l"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "ian"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "j"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "ia"
+	item [3]:
+		class = "IntervalTier"
+		name = "mix"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "0"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "0"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [4]:
+		class = "IntervalTier"
+		name = "falsetto"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "0"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "0"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [5]:
+		class = "IntervalTier"
+		name = "breathy"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "0"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "0"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [6]:
+		class = "IntervalTier"
+		name = "pharyngeal"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "0"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "0"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [7]:
+		class = "IntervalTier"
+		name = "vibrato"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "0"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "0"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [8]:
+		class = "IntervalTier"
+		name = "glissando"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 23
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.114
+				text = "0"
+			intervals [2]:
+				xmin = 0.114
+				xmax = 0.945
+				text = "0"
+			intervals [3]:
+				xmin = 0.945
+				xmax = 1.124
+				text = "0"
+			intervals [4]:
+				xmin = 1.124
+				xmax = 1.503
+				text = "0"
+			intervals [5]:
+				xmin = 1.503
+				xmax = 1.594
+				text = "0"
+			intervals [6]:
+				xmin = 1.594
+				xmax = 2.784
+				text = "0"
+			intervals [7]:
+				xmin = 2.784
+				xmax = 3.354
+				text = "0"
+			intervals [8]:
+				xmin = 3.354
+				xmax = 3.484
+				text = "0"
+			intervals [9]:
+				xmin = 3.484
+				xmax = 3.844
+				text = "1"
+			intervals [10]:
+				xmin = 3.844
+				xmax = 4.134
+				text = "0"
+			intervals [11]:
+				xmin = 4.134
+				xmax = 4.595
+				text = "0"
+			intervals [12]:
+				xmin = 4.595
+				xmax = 4.714
+				text = "0"
+			intervals [13]:
+				xmin = 4.714
+				xmax = 5.297
+				text = "1"
+			intervals [14]:
+				xmin = 5.297
+				xmax = 5.444
+				text = "0"
+			intervals [15]:
+				xmin = 5.444
+				xmax = 5.764
+				text = "0"
+			intervals [16]:
+				xmin = 5.764
+				xmax = 5.894
+				text = "0"
+			intervals [17]:
+				xmin = 5.894
+				xmax = 6.044
+				text = "0"
+			intervals [18]:
+				xmin = 6.044
+				xmax = 6.204
+				text = "0"
+			intervals [19]:
+				xmin = 6.204
+				xmax = 6.698
+				text = "0"
+			intervals [20]:
+				xmin = 6.698
+				xmax = 6.803
+				text = "0"
+			intervals [21]:
+				xmin = 6.803
+				xmax = 7.19
+				text = "0"
+			intervals [22]:
+				xmin = 7.19
+				xmax = 7.325
+				text = "0"
+			intervals [23]:
+				xmin = 7.325
+				xmax = 9.364
+				text = "0"
+	item [9]:
+		class = "IntervalTier"
+		name = "global"
+		xmin = 0.0
+		xmax = 9.364
+		intervals: size = 1
+			intervals [1]:
+				xmin = 0.0
+				xmax = 9.364
+				text = "pop, fast, high, happy"

@@ -1,0 +1,84 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 1.19
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 1.19
+		intervals: size = 6
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.25
+				text = "体"
+			intervals [2]:
+				xmin = 0.25
+				xmax = 0.52
+				text = "会"
+			intervals [3]:
+				xmin = 0.52
+				xmax = 0.67
+				text = "爱"
+			intervals [4]:
+				xmin = 0.67
+				xmax = 0.8
+				text = "的"
+			intervals [5]:
+				xmin = 0.8
+				xmax = 0.96
+				text = "味"
+			intervals [6]:
+				xmin = 0.96
+				xmax = 1.19
+				text = "道"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 1.19
+		intervals: size = 10
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.2
+				text = "t"
+			intervals [2]:
+				xmin = 0.2
+				xmax = 0.25
+				text = "i"
+			intervals [3]:
+				xmin = 0.25
+				xmax = 0.38
+				text = "h"
+			intervals [4]:
+				xmin = 0.38
+				xmax = 0.52
+				text = "uei"
+			intervals [5]:
+				xmin = 0.52
+				xmax = 0.67
+				text = "ai"
+			intervals [6]:
+				xmin = 0.67
+				xmax = 0.75
+				text = "d"
+			intervals [7]:
+				xmin = 0.75
+				xmax = 0.8
+				text = "e"
+			intervals [8]:
+				xmin = 0.8
+				xmax = 0.96
+				text = "uei"
+			intervals [9]:
+				xmin = 0.96
+				xmax = 1.05
+				text = "d"
+			intervals [10]:
+				xmin = 1.05
+				xmax = 1.19
+				text = "ao"

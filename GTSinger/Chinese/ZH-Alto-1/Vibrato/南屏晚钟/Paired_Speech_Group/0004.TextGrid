@@ -1,0 +1,120 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 2.02
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 2.02
+		intervals: size = 9
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.1
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.1
+				xmax = 0.37
+				text = "南"
+			intervals [3]:
+				xmin = 0.37
+				xmax = 0.67
+				text = "屏"
+			intervals [4]:
+				xmin = 0.67
+				xmax = 0.87
+				text = "晚"
+			intervals [5]:
+				xmin = 0.87
+				xmax = 1.15
+				text = "钟"
+			intervals [6]:
+				xmin = 1.15
+				xmax = 1.37
+				text = "随"
+			intervals [7]:
+				xmin = 1.37
+				xmax = 1.58
+				text = "风"
+			intervals [8]:
+				xmin = 1.58
+				xmax = 1.82
+				text = "飘"
+			intervals [9]:
+				xmin = 1.82
+				xmax = 2.02
+				text = "送"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 2.02
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.1
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.1
+				xmax = 0.2
+				text = "n"
+			intervals [3]:
+				xmin = 0.2
+				xmax = 0.37
+				text = "an"
+			intervals [4]:
+				xmin = 0.37
+				xmax = 0.5
+				text = "p"
+			intervals [5]:
+				xmin = 0.5
+				xmax = 0.67
+				text = "ing"
+			intervals [6]:
+				xmin = 0.67
+				xmax = 0.87
+				text = "uan"
+			intervals [7]:
+				xmin = 0.87
+				xmax = 1.03
+				text = "zh"
+			intervals [8]:
+				xmin = 1.03
+				xmax = 1.15
+				text = "ong"
+			intervals [9]:
+				xmin = 1.15
+				xmax = 1.3
+				text = "s"
+			intervals [10]:
+				xmin = 1.3
+				xmax = 1.37
+				text = "uei"
+			intervals [11]:
+				xmin = 1.37
+				xmax = 1.49
+				text = "f"
+			intervals [12]:
+				xmin = 1.49
+				xmax = 1.58
+				text = "eng"
+			intervals [13]:
+				xmin = 1.58
+				xmax = 1.69
+				text = "p"
+			intervals [14]:
+				xmin = 1.69
+				xmax = 1.82
+				text = "iao"
+			intervals [15]:
+				xmin = 1.82
+				xmax = 1.96
+				text = "s"
+			intervals [16]:
+				xmin = 1.96
+				xmax = 2.02
+				text = "ong"

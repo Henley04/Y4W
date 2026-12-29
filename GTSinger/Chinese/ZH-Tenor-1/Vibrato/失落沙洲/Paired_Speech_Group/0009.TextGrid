@@ -1,0 +1,188 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 3.66
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 3.66
+		intervals: size = 16
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.26
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.26
+				xmax = 0.42
+				text = "又"
+			intervals [3]:
+				xmin = 0.42
+				xmax = 0.67
+				text = "回"
+			intervals [4]:
+				xmin = 0.67
+				xmax = 0.91
+				text = "到"
+			intervals [5]:
+				xmin = 0.91
+				xmax = 1.05
+				text = "这"
+			intervals [6]:
+				xmin = 1.05
+				xmax = 1.15
+				text = "个"
+			intervals [7]:
+				xmin = 1.15
+				xmax = 1.37
+				text = "尽"
+			intervals [8]:
+				xmin = 1.37
+				xmax = 1.79
+				text = "头"
+			intervals [9]:
+				xmin = 1.79
+				xmax = 2.03
+				text = "<SP>"
+			intervals [10]:
+				xmin = 2.03
+				xmax = 2.22
+				text = "我"
+			intervals [11]:
+				xmin = 2.22
+				xmax = 2.34
+				text = "也"
+			intervals [12]:
+				xmin = 2.34
+				xmax = 2.76
+				text = "想"
+			intervals [13]:
+				xmin = 2.76
+				xmax = 2.95
+				text = "再"
+			intervals [14]:
+				xmin = 2.95
+				xmax = 3.13
+				text = "往"
+			intervals [15]:
+				xmin = 3.13
+				xmax = 3.37
+				text = "前"
+			intervals [16]:
+				xmin = 3.37
+				xmax = 3.66
+				text = "走"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 3.66
+		intervals: size = 26
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.26
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.26
+				xmax = 0.42
+				text = "iou"
+			intervals [3]:
+				xmin = 0.42
+				xmax = 0.57
+				text = "h"
+			intervals [4]:
+				xmin = 0.57
+				xmax = 0.67
+				text = "uei"
+			intervals [5]:
+				xmin = 0.67
+				xmax = 0.75
+				text = "d"
+			intervals [6]:
+				xmin = 0.75
+				xmax = 0.91
+				text = "ao"
+			intervals [7]:
+				xmin = 0.91
+				xmax = 1.01
+				text = "zh"
+			intervals [8]:
+				xmin = 1.01
+				xmax = 1.05
+				text = "e"
+			intervals [9]:
+				xmin = 1.05
+				xmax = 1.11
+				text = "g"
+			intervals [10]:
+				xmin = 1.11
+				xmax = 1.15
+				text = "e"
+			intervals [11]:
+				xmin = 1.15
+				xmax = 1.27
+				text = "j"
+			intervals [12]:
+				xmin = 1.27
+				xmax = 1.37
+				text = "in"
+			intervals [13]:
+				xmin = 1.37
+				xmax = 1.55
+				text = "t"
+			intervals [14]:
+				xmin = 1.55
+				xmax = 1.79
+				text = "ou"
+			intervals [15]:
+				xmin = 1.79
+				xmax = 2.03
+				text = "<SP>"
+			intervals [16]:
+				xmin = 2.03
+				xmax = 2.22
+				text = "uo"
+			intervals [17]:
+				xmin = 2.22
+				xmax = 2.34
+				text = "ie"
+			intervals [18]:
+				xmin = 2.34
+				xmax = 2.53
+				text = "x"
+			intervals [19]:
+				xmin = 2.53
+				xmax = 2.76
+				text = "iang"
+			intervals [20]:
+				xmin = 2.76
+				xmax = 2.9
+				text = "z"
+			intervals [21]:
+				xmin = 2.9
+				xmax = 2.95
+				text = "ai"
+			intervals [22]:
+				xmin = 2.95
+				xmax = 3.13
+				text = "uang"
+			intervals [23]:
+				xmin = 3.13
+				xmax = 3.27
+				text = "q"
+			intervals [24]:
+				xmin = 3.27
+				xmax = 3.37
+				text = "ian"
+			intervals [25]:
+				xmin = 3.37
+				xmax = 3.52
+				text = "z"
+			intervals [26]:
+				xmin = 3.52
+				xmax = 3.66
+				text = "ou"

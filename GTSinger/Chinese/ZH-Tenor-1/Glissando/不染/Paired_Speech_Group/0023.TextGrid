@@ -1,0 +1,144 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0.0
+xmax = 3.38
+tiers? <exists>
+size = 2
+item []:
+	item [1]:
+		class = "IntervalTier"
+		name = "word"
+		xmin = 0.0
+		xmax = 3.38
+		intervals: size = 12
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.48
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.48
+				xmax = 0.69
+				text = "再"
+			intervals [3]:
+				xmin = 0.69
+				xmax = 0.94
+				text = "回"
+			intervals [4]:
+				xmin = 0.94
+				xmax = 1.21
+				text = "首"
+			intervals [5]:
+				xmin = 1.21
+				xmax = 1.35
+				text = "<SP>"
+			intervals [6]:
+				xmin = 1.35
+				xmax = 1.67
+				text = "浅"
+			intervals [7]:
+				xmin = 1.67
+				xmax = 2.02
+				text = "尝"
+			intervals [8]:
+				xmin = 2.02
+				xmax = 2.38
+				text = "心"
+			intervals [9]:
+				xmin = 2.38
+				xmax = 2.67
+				text = "酒"
+			intervals [10]:
+				xmin = 2.67
+				xmax = 2.99
+				text = "<SP>"
+			intervals [11]:
+				xmin = 2.99
+				xmax = 3.12
+				text = "余"
+			intervals [12]:
+				xmin = 3.12
+				xmax = 3.38
+				text = "味"
+	item [2]:
+		class = "IntervalTier"
+		name = "phone"
+		xmin = 0.0
+		xmax = 3.38
+		intervals: size = 19
+			intervals [1]:
+				xmin = 0.0
+				xmax = 0.48
+				text = "<SP>"
+			intervals [2]:
+				xmin = 0.48
+				xmax = 0.62
+				text = "z"
+			intervals [3]:
+				xmin = 0.62
+				xmax = 0.69
+				text = "ai"
+			intervals [4]:
+				xmin = 0.69
+				xmax = 0.85
+				text = "h"
+			intervals [5]:
+				xmin = 0.85
+				xmax = 0.94
+				text = "uei"
+			intervals [6]:
+				xmin = 0.94
+				xmax = 1.11
+				text = "sh"
+			intervals [7]:
+				xmin = 1.11
+				xmax = 1.21
+				text = "ou"
+			intervals [8]:
+				xmin = 1.21
+				xmax = 1.35
+				text = "<SP>"
+			intervals [9]:
+				xmin = 1.35
+				xmax = 1.55
+				text = "q"
+			intervals [10]:
+				xmin = 1.55
+				xmax = 1.67
+				text = "ian"
+			intervals [11]:
+				xmin = 1.67
+				xmax = 1.86
+				text = "ch"
+			intervals [12]:
+				xmin = 1.86
+				xmax = 2.02
+				text = "ang"
+			intervals [13]:
+				xmin = 2.02
+				xmax = 2.24
+				text = "x"
+			intervals [14]:
+				xmin = 2.24
+				xmax = 2.38
+				text = "in"
+			intervals [15]:
+				xmin = 2.38
+				xmax = 2.54
+				text = "j"
+			intervals [16]:
+				xmin = 2.54
+				xmax = 2.67
+				text = "iou"
+			intervals [17]:
+				xmin = 2.67
+				xmax = 2.99
+				text = "<SP>"
+			intervals [18]:
+				xmin = 2.99
+				xmax = 3.12
+				text = "v"
+			intervals [19]:
+				xmin = 3.12
+				xmax = 3.38
+				text = "uei"
